@@ -1,15 +1,11 @@
 {
-  "name": "my-vue-app",
+  "name": "my-skl-server",
   "private": true,
-  "version": "0.0.0",
+  "version": "1.0.0",
+  "main": "app.js",
   "type": "commonjs",
   "scripts": {
-    "dev": "vite",
-    "build": "vite build",
-    "preview": "vite preview",
-    "server": "cd backend && npm start",
-    "client": "vite",
-    "start": "concurrently \"npm run server\" \"npm run client\""
+    "start": "node app.js"
   },
   "dependencies": {
     "@google/generative-ai": "^0.24.1",

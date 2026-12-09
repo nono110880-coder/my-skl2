@@ -3,6 +3,12 @@ const cors = require('cors');
 require('dotenv').config();
 const path = require('path');
 const sklRoutes = require('./routes/sklRoutes');
+const userRoutes = require('./routes/userRoutes');
+const userStore = require('./utils/userStore');
+const permissionStore = require('./utils/permissionStore');
+
+userStore.ensureUsersFile();
+permissionStore.ensurePermissionsFile();
 
 const app = express();
 app.set('trust proxy', true);
@@ -32,6 +38,7 @@ app.use((req, res, next) => {
 app.use(express.static(path.join(__dirname, '../')));
 
 app.use('/api/skl', sklRoutes);
+app.use('/api/users', userRoutes);
 
 const PORT = process.env.PORT || 5000;
 

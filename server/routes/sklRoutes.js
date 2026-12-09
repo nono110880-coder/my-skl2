@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const authMiddleware = require('../middleware/authMiddleware');
+const { requirePermission } = authMiddleware;
 const multer = require('multer');
 const upload = multer({ storage: multer.memoryStorage() });
 
@@ -8,15 +9,15 @@ const { getAllSkl, createSkl, cetakSkl, deleteSkl, updateSkl, loginAdmin, upload
 
 // Rute Publik
 router.post('/login', loginAdmin);
-router.get('/', getAllSkl);
-router.get('/cetak/:id', cetakSkl);
-router.get('/cetak-transkrip/:id', cetakTranskrip);
-router.get('/cetak-berkas/:id', cetakBerkas);
 
-// Rute Terlindungi (Membutuhkan Token)
-router.post('/', authMiddleware, createSkl); 
-router.delete('/:id', authMiddleware, deleteSkl);
-router.put('/:id', authMiddleware, updateSkl);
-router.post('/upload-transkrip/:id', authMiddleware, upload.single('transkrip'), uploadTranskrip);
+// Rute Terlindungi (Token + Hak Akses Dinamis)
+router.get('/', authMiddleware, requirePermission('view_skl', 'view_dashboard'), getAllSkl);
+router.get('/cetak/:id', authMiddleware, requirePermission('print_berkas'), cetakSkl);
+router.get('/cetak-transkrip/:id', authMiddleware, requirePermission('print_berkas'), cetakTranskrip);
+router.get('/cetak-berkas/:id', authMiddleware, requirePermission('print_berkas'), cetakBerkas);
+router.post('/', authMiddleware, requirePermission('create_skl'), createSkl);
+router.delete('/:id', authMiddleware, requirePermission('delete_skl'), deleteSkl);
+router.put('/:id', authMiddleware, requirePermission('edit_skl'), updateSkl);
+router.post('/upload-transkrip/:id', authMiddleware, requirePermission('upload_transkrip'), upload.single('transkrip'), uploadTranskrip);
 
 module.exports = router;

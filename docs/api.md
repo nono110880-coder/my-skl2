@@ -1,103 +1,55 @@
-# Struktur API Backend Node.js untuk Aplikasi SKL
+# Dokumentasi API Backend Aplikasi SKL
 
 ## Tech Stack
-- Node.js + Express.js
-- MySQL (sequelize ORM)
-- JWT Auth untuk Operator Fakultas
-- CORS enabled
-- Pagination, search, sort
-- Rate limiting, validation (Joi/Zod)
+- **Backend**: Node.js + Express.js (`server/app.js`)
+- **Database & Storage**: Supabase (`skl_mahasiswa` table & `transkrip` storage bucket)
+- **Autentikasi**: JWT HS256 (`server/utils/jwt.js`, berlaku 1 hari)
+- **PDF Generator**: Puppeteer (SKL) + `pdf-lib` (penggabungan Kop Surat & Transkrip)
+- **Frontend**: Static HTML + Vue 3 CDN + Bootstrap 5 + Axios + SheetJS (`index.html`, `login.html`, `app.js`)
 
-## Install
-```
-npm init -y
-npm i express mysql2 sequelize jsonwebtoken bcryptjs joi cors helmet dotenv multer
-npm i -D nodemon
-```
-
-## Environment (.env)
-```
-DB_HOST=localhost
-DB_USER=root
-DB_PASS=password
-DB_NAME=skl_db
-JWT_SECRET=your-secret-key
-PORT=3000
+## Environment (`server/.env`)
+```env
+PORT=5000
+SUPABASE_URL=https://<project-ref>.supabase.co
+SUPABASE_KEY=<supabase-anon-or-service-key>
+JWT_SECRET=<random-secret-key>
+ADMIN_USERNAME=admin
+ADMIN_PASSWORD=<admin-password>
 ```
 
-## Routes (app.js)
-```js
-const express = require('express');
-const cors = require('cors');
-const auth = require('./middleware/auth'); // JWT middleware
-
-const app = express();
-app.use(cors());
-app.use(express.json());
-
-// Public
-app.get('/api/skl', getAllSKL); // ?page=1&limit=10&search=nim&sort=nim&dir=asc
-app.get('/api/skl/:id', getSKLById);
-
-// Protected (Operator)
-app.use(auth);
-app.post('/api/skl', createSKL);
-app.put('/api/skl/:id', updateSKL);
-app.delete('/api/skl/:id', deleteSKL); // soft delete
-app.post('/api/skl/:id/print', printSKL); // mark printed
-
-app.listen(process.env.PORT);
+## Menjalankan Server
+```bash
+cd server
+npm start
 ```
+Server berjalan di `http://localhost:5000` dan langsung menyajikan file frontend (`index.html`, `login.html`).
 
-## Controller Examples
-```js
-// GET /api/skl
-async function getAllSKL(req, res) {
-  const { page = 1, limit = 10, search, sort = 'nim', dir = 'ASC' } = req.query;
-  const offset = (page - 1) * limit;
-  const where = { is_deleted: false };
-  if (search) {
-    where[Op.or] = [
-      { nim: { [Op.like]: `%${search}%` } },
-      { nama: { [Op.like]: `%${search}%` } },
-      { nomor_surat: { [Op.like]: `%${search}%` } }
-    ];
-  }
-  const { count, rows } = await SKL.findAndCountAll({
-    where,
-    order: [[sort, dir]],
-    limit, offset,
-    attributes: { exclude: ['updated_at'] }
-  });
-  res.json({ data: rows, pagination: { page, limit, total: count, pages: Math.ceil(count / limit) } });
-}
+## Daftar Endpoint (`/api/skl`)
 
-// POST /api/skl (Validation + Unique NIM check)
-async function createSKL(req, res) {
-  const { nim, ipk } = req.body;
-  // Joi validate
-  if (ipk < 0 || ipk > 4) throw new Error('IPK invalid');
-  const existing = await SKL.findOne({ where: { nim, is_deleted: false } });
-  if (existing) throw new Error('NIM sudah ada');
-  const skl = await SKL.create(req.body);
-  res.json(skl);
-}
+### Publik
+- `POST /api/skl/login`
+  - Body: `{ "username": "admin", "password": "..." }`
+  - Response: `{ "status": "success", "message": "Login berhasil", "token": "<jwt>" }`
 
-// DELETE /api/skl/:id (soft delete if not printed)
-async function deleteSKL(req, res) {
-  const skl = await SKL.findByPk(req.params.id);
-  if (!skl || skl.is_deleted) throw new Error('Not found');
-  if (skl.is_printed) throw new Error('Cannot delete printed SKL');
-  await skl.update({ is_deleted: true });
-  res.json({ message: 'Deleted' });
-}
-```
+### Terlindungi (Header `Authorization: Bearer <token>`)
+- `GET /api/skl` — Mengambil seluruh data SKL diurutkan dari `id` terbaru (Admin & Operator).
+- `POST /api/skl` — Menambah data SKL tunggal (object) atau bulk import Excel (array of objects), otomatis melewati NIM duplikat (Admin & Operator).
+- `PUT /api/skl/:id` — Memperbarui data SKL berdasarkan `id` (Admin & Operator).
+- `DELETE /api/skl/:id` — Menghapus data SKL berdasarkan `id` (**Khusus Admin**).
+- `POST /api/skl/upload-transkrip/:id` — Mengunggah file PDF transkrip (`multipart/form-data`, field `transkrip`) ke Supabase Storage bucket `transkrip` (Admin & Operator).
+- `GET /api/skl/cetak/:id` — Menghasilkan dan menampilkan PDF Surat Keterangan Lulus (SKL).
+- `GET /api/skl/cetak-transkrip/:id` — Menggabungkan PDF transkrip dengan template kop surat (`server/assets/kop surat SKL.pdf`).
+- `GET /api/skl/cetak-berkas/:id` — Menggabungkan PDF SKL dan PDF Transkrip ber-kop surat dalam satu berkas PDF.
 
-## Frontend Integration
-- Use Axios for API calls
-- Store JWT in localStorage
-- Error handling for 401/409 etc.
+## Manajemen Akun & Role (`/api/users`)
+Data akun disimpan di `server/config/users.json` dengan hash password `scrypt`. Akun default awal: `admin` (`admin123`) dan `operator` (`operator123`).
 
-Deploy: Vercel/Netlify (frontend), Heroku/Render (backend + MySQL).
-
-For production: Add PDF/QR server-side (Puppeteer), email notifications.
+- `GET /api/users/me` — Mengambil profil & role akun yang sedang login (Admin & Operator).
+- `PUT /api/users/me/password` — Mengganti password akun sendiri (Admin & Operator).
+- `GET /api/users/permissions` — Melihat matriks hak akses role (**Khusus Admin**).
+- `PUT /api/users/permissions` — Memperbarui hak akses role Operator (**Khusus Admin**, tersimpan di `server/config/permissions.json`).
+- `POST /api/users/permissions/reset` — Mengembalikan hak akses ke pengaturan default (**Khusus Admin**).
+- `GET /api/users` — Daftar seluruh akun (**Khusus Admin**).
+- `POST /api/users` — Tambah akun baru (**Khusus Admin**).
+- `PUT /api/users/:id` — Ubah nama, role, status aktif, atau reset password akun (**Khusus Admin**).
+- `DELETE /api/users/:id` — Hapus akun (**Khusus Admin**).

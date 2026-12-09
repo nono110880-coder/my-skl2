@@ -3,49 +3,584 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Login - Aplikasi SKL</title>
+    <title>Login - My-SKL FEB UNEJ</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-    
-    <link href="style.css" rel="stylesheet">
-    
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet">
     <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
-</head>
-<body class="d-flex align-items-center justify-content-center min-vh-100">
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <style>
+        :root {
+            --bg-canvas-start: #5d586b;
+            --bg-canvas-end: #6e6a7b;
+            --card-surface: #2b2738;
+            --input-surface: #3b364c;
+            --input-placeholder: #7d788d;
+            --accent-primary: #6e54b5;
+            --accent-primary-hover: #7c62c5;
+            --accent-lavender: #8e79cc;
+            --border-subtle: #454056;
+            --border-outline: #5b566c;
+            --text-primary: #ffffff;
+            --text-muted: #9b97a8;
+            --text-soft: #d0cdd8;
+        }
 
-    <div id="loginApp" class="container">
-        <div class="row justify-content-center">
-            <div class="col-md-5 col-lg-4">
-                
-                <div class="card form-wrapper p-4 shadow-lg" style="height: auto; max-height: none;">
-                    
-                    <div class="text-center mb-4 mt-2">
-                        <h3 class="fw-bold text-white mb-1">Admin SKL</h3>
-                        <p class="text-white-50 small">Silakan login untuk kelola data</p>
+        * {
+            box-sizing: border-box;
+        }
+
+        html, body {
+            min-height: 100%;
+            margin: 0;
+            font-family: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+            background: radial-gradient(circle at 20% 20%, var(--bg-canvas-end) 0%, var(--bg-canvas-start) 100%);
+            color: var(--text-primary);
+        }
+
+        [v-cloak] {
+            display: none !important;
+        }
+
+        .auth-wrapper {
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+        }
+
+        .auth-card {
+            width: 100%;
+            max-width: 980px;
+            min-height: 600px;
+            background-color: var(--card-surface);
+            border-radius: 20px;
+            box-shadow: 0 28px 65px rgba(0, 0, 0, 0.45);
+            display: flex;
+            overflow: hidden;
+            padding: 16px;
+            gap: 16px;
+        }
+
+        /* LEFT HERO PANEL */
+        .auth-hero {
+            flex: 0 0 47%;
+            border-radius: 14px;
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 24px 26px 28px;
+            background: linear-gradient(180deg, #5c4b8a 0%, #43366c 42%, #241d38 78%, #181424 100%);
+        }
+
+        /* Atmospheric layered dusk dunes SVG backdrop */
+        .auth-hero::before {
+            content: "";
+            position: absolute;
+            inset: 0;
+            background:
+                radial-gradient(circle at 75% 22%, rgba(182, 160, 240, 0.28) 0%, rgba(182, 160, 240, 0) 48%),
+                radial-gradient(circle at 25% 15%, rgba(142, 121, 204, 0.22) 0%, rgba(142, 121, 204, 0) 50%);
+            pointer-events: none;
+        }
+
+        .hero-dunes {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .hero-top,
+        .hero-bottom {
+            position: relative;
+            z-index: 2;
+        }
+
+        .hero-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+
+        .brand-mark {
+            display: inline-flex;
+            align-items: center;
+            gap: 9px;
+            color: #ffffff;
+            font-weight: 700;
+            font-size: 1.25rem;
+            letter-spacing: 0.08em;
+            text-decoration: none;
+        }
+
+        .brand-mark i {
+            color: #d8ccff;
+            font-size: 1.15rem;
+        }
+
+        .hero-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            padding: 6px 14px;
+            border-radius: 9999px;
+            background: rgba(255, 255, 255, 0.14);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            color: #ffffff;
+            font-size: 0.78rem;
+            font-weight: 500;
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            text-decoration: none;
+            transition: background 0.2s ease;
+        }
+
+        .hero-pill:hover {
+            background: rgba(255, 255, 255, 0.22);
+            color: #ffffff;
+        }
+
+        .hero-bottom {
+            text-align: center;
+            padding: 0 10px;
+        }
+
+        .hero-tagline {
+            font-size: 1.55rem;
+            font-weight: 600;
+            line-height: 1.35;
+            color: #ffffff;
+            margin-bottom: 18px;
+            min-height: 4.1rem;
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+        }
+
+        .hero-indicators {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .hero-bar {
+            width: 26px;
+            height: 4px;
+            border-radius: 9999px;
+            background-color: rgba(255, 255, 255, 0.3);
+            border: none;
+            padding: 0;
+            cursor: pointer;
+            transition: width 0.25s ease, background-color 0.25s ease;
+        }
+
+        .hero-bar.active {
+            width: 38px;
+            background-color: #ffffff;
+        }
+
+        /* RIGHT FORM PANEL */
+        .auth-form-panel {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            padding: 36px 46px;
+        }
+
+        .auth-title {
+            font-size: 2rem;
+            font-weight: 600;
+            color: var(--text-primary);
+            margin: 0 0 8px;
+            letter-spacing: -0.02em;
+        }
+
+        .auth-subtitle {
+            font-size: 0.9rem;
+            color: var(--text-muted);
+            margin: 0 0 28px;
+        }
+
+        .auth-subtitle span {
+            color: var(--accent-lavender);
+            font-weight: 500;
+        }
+
+        .dark-alert {
+            background: rgba(220, 53, 69, 0.14);
+            border: 1px solid rgba(220, 53, 69, 0.45);
+            color: #ff9aa4;
+            border-radius: 8px;
+            padding: 10px 14px;
+            font-size: 0.84rem;
+            margin-bottom: 18px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .field-group {
+            margin-bottom: 16px;
+            position: relative;
+        }
+
+        .dark-input {
+            width: 100%;
+            height: 48px;
+            padding: 0 16px;
+            background-color: var(--input-surface);
+            color: var(--text-primary);
+            border: 1px solid transparent;
+            border-radius: 8px;
+            font-size: 0.93rem;
+            outline: none;
+            transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+        }
+
+        .dark-input::placeholder {
+            color: var(--input-placeholder);
+        }
+
+        .dark-input:focus {
+            border-color: var(--accent-lavender);
+            box-shadow: 0 0 0 3px rgba(142, 121, 204, 0.2);
+            background-color: #413b54;
+        }
+
+        .password-wrap {
+            position: relative;
+        }
+
+        .password-wrap .dark-input {
+            padding-right: 46px;
+        }
+
+        .password-toggle {
+            position: absolute;
+            right: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+            background: transparent;
+            border: none;
+            color: var(--input-placeholder);
+            cursor: pointer;
+            padding: 4px 6px;
+            font-size: 0.95rem;
+            transition: color 0.15s ease;
+        }
+
+        .password-toggle:hover {
+            color: #ffffff;
+        }
+
+        /* Custom checkbox matching Dribbble shot */
+        .remember-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin: 6px 0 24px;
+        }
+
+        .custom-check {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            cursor: pointer;
+            font-size: 0.85rem;
+            color: var(--text-soft);
+            user-select: none;
+        }
+
+        .custom-check input[type="checkbox"] {
+            appearance: none;
+            -webkit-appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 5px;
+            background-color: var(--input-surface);
+            border: 1px solid var(--border-outline);
+            display: inline-grid;
+            place-content: center;
+            cursor: pointer;
+            transition: background-color 0.15s ease, border-color 0.15s ease;
+        }
+
+        .custom-check input[type="checkbox"]:checked {
+            background-color: #ffffff;
+            border-color: #ffffff;
+        }
+
+        .custom-check input[type="checkbox"]:checked::after {
+            content: "\f00c";
+            font-family: "Font Awesome 6 Free";
+            font-weight: 900;
+            font-size: 0.68rem;
+            color: var(--card-surface);
+        }
+
+        /* Primary Violet CTA */
+        .btn-violet {
+            width: 100%;
+            height: 48px;
+            border: none;
+            border-radius: 8px;
+            background-color: var(--accent-primary);
+            color: #ffffff;
+            font-size: 0.95rem;
+            font-weight: 600;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            transition: background-color 0.2s ease, transform 0.12s ease, box-shadow 0.2s ease;
+        }
+
+        .btn-violet:hover:not(:disabled) {
+            background-color: var(--accent-primary-hover);
+            box-shadow: 0 8px 20px rgba(110, 84, 181, 0.35);
+        }
+
+        .btn-violet:active:not(:disabled) {
+            transform: translateY(1px);
+        }
+
+        .btn-violet:disabled {
+            opacity: 0.7;
+            cursor: not-allowed;
+        }
+
+        /* Hairline Divider */
+        .auth-divider {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            margin: 26px 0 18px;
+            color: #8e899e;
+            font-size: 0.8rem;
+        }
+
+        .auth-divider::before,
+        .auth-divider::after {
+            content: "";
+            flex: 1;
+            height: 1px;
+            background-color: var(--border-subtle);
+        }
+
+        /* Role Info Outline Cards (matching side-by-side OAuth button aesthetics) */
+        .role-cards {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+
+        .role-card-btn {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 9px;
+            height: 44px;
+            border-radius: 8px;
+            border: 1px solid var(--border-outline);
+            background-color: transparent;
+            color: #e4e1ed;
+            font-size: 0.84rem;
+            font-weight: 500;
+            cursor: default;
+            transition: border-color 0.2s ease, background-color 0.2s ease;
+        }
+
+        .role-card-btn:hover {
+            border-color: var(--accent-lavender);
+            background-color: rgba(142, 121, 204, 0.08);
+        }
+
+        .role-card-btn i {
+            color: var(--accent-lavender);
+            font-size: 0.92rem;
+        }
+
+        .auth-copyright {
+            margin-top: 24px;
+            text-align: center;
+            font-size: 0.75rem;
+            color: #7d788d;
+        }
+
+        /* Responsive Mobile / Tablet */
+        @media (max-width: 860px) {
+            .auth-card {
+                flex-direction: column;
+                min-height: auto;
+                max-width: 480px;
+                padding: 14px;
+            }
+
+            .auth-hero {
+                flex: none;
+                min-height: 210px;
+                padding: 20px;
+            }
+
+            .hero-tagline {
+                font-size: 1.2rem;
+                min-height: auto;
+                margin-bottom: 14px;
+            }
+
+            .auth-form-panel {
+                padding: 24px 16px 20px;
+            }
+
+            .auth-title {
+                font-size: 1.65rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="layoutAuthentication" class="auth-wrapper" v-cloak>
+        <div class="auth-card">
+            <!-- LEFT VISUAL HERO PANEL -->
+            <div class="auth-hero">
+                <svg class="hero-dunes" viewBox="0 0 460 600" preserveAspectRatio="xMidYMax slice" xmlns="http://www.w3.org/2000/svg">
+                    <defs>
+                        <linearGradient id="dune1" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stop-color="#4e3d7a" stop-opacity="0.7" />
+                            <stop offset="100%" stop-color="#221b36" stop-opacity="0.95" />
+                        </linearGradient>
+                        <linearGradient id="dune2" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stop-color="#352857" stop-opacity="0.88" />
+                            <stop offset="100%" stop-color="#171323" stop-opacity="1" />
+                        </linearGradient>
+                        <linearGradient id="dune3" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stop-color="#241b3c" stop-opacity="0.95" />
+                            <stop offset="100%" stop-color="#120f1c" stop-opacity="1" />
+                        </linearGradient>
+                    </defs>
+                    <circle cx="350" cy="135" r="46" fill="#d9ccff" fill-opacity="0.14" />
+                    <circle cx="350" cy="135" r="26" fill="#ede6ff" fill-opacity="0.18" />
+                    <path d="M0,330 Q120,275 245,325 T460,305 L460,600 L0,600 Z" fill="url(#dune1)" />
+                    <path d="M0,405 Q155,340 310,395 T460,380 L460,600 L0,600 Z" fill="url(#dune2)" />
+                    <path d="M0,475 Q110,435 240,480 T460,465 L460,600 L0,600 Z" fill="url(#dune3)" />
+                </svg>
+
+                <div class="hero-top">
+                    <span class="brand-mark">
+                        <i class="fas fa-graduation-cap"></i>
+                        MY-SKL
+                    </span>
+                    <span class="hero-pill">
+                        FEB UNEJ <i class="fas fa-arrow-right" style="font-size: 0.7rem;"></i>
+                    </span>
+                </div>
+
+                <div class="hero-bottom">
+                    <div class="hero-tagline">
+                        {{ slides[currentSlide] }}
+                    </div>
+                    <div class="hero-indicators">
+                        <button
+                            v-for="(slide, idx) in slides"
+                            :key="idx"
+                            type="button"
+                            class="hero-bar"
+                            :class="{ active: currentSlide === idx }"
+                            @click="currentSlide = idx"
+                            :aria-label="'Slide ' + (idx + 1)"
+                        ></button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- RIGHT LOGIN FORM PANEL -->
+            <div class="auth-form-panel">
+                <h1 class="auth-title">Masuk ke Akun</h1>
+                <p class="auth-subtitle">
+                    Sistem Informasi SKL &bull; <span>FEB Universitas Jember</span>
+                </p>
+
+                <div v-if="errorMessage" class="dark-alert" role="alert">
+                    <i class="fas fa-exclamation-circle"></i>
+                    <span>{{ errorMessage }}</span>
+                </div>
+
+                <form @submit.prevent="doLogin">
+                    <div class="field-group">
+                        <input
+                            class="dark-input"
+                            id="inputUsername"
+                            type="text"
+                            v-model="username"
+                            placeholder="Username"
+                            autocomplete="username"
+                            required
+                            autofocus
+                        >
                     </div>
 
-                    <form @submit.prevent="doLogin">
-                        <div class="mb-3">
-                            <label class="form-label text-white small">Username</label>
-                            <input type="text" v-model="username" class="form-control" placeholder="admin" required autofocus>
-                        </div>
-                        
-                        <div class="mb-4">
-                            <label class="form-label text-white small">Password</label>
-                            <input type="password" v-model="password" class="form-control" placeholder="••••••••" required>
-                        </div>
-                        
-                        <button type="submit" class="btn w-100 fw-bold text-white mb-3" style="background-color: #712cf9; border-radius: 8px;">
-                            MASUK
+                    <div class="field-group password-wrap">
+                        <input
+                            class="dark-input"
+                            id="inputPassword"
+                            :type="showPassword ? 'text' : 'password'"
+                            v-model="password"
+                            placeholder="Masukkan password Anda"
+                            autocomplete="current-password"
+                            required
+                        >
+                        <button
+                            type="button"
+                            class="password-toggle"
+                            @click="showPassword = !showPassword"
+                            :title="showPassword ? 'Sembunyikan password' : 'Lihat password'"
+                        >
+                            <i class="far" :class="showPassword ? 'fa-eye-slash' : 'fa-eye'"></i>
                         </button>
-                    </form>
-                    
-                </div>
-                
-                <div class="text-center mt-3 text-white-50 small">
-                    &copy; 2026 My-SKL. copyright by nono.
+                    </div>
+
+                    <div class="remember-row">
+                        <label class="custom-check">
+                            <input type="checkbox" v-model="rememberUsername">
+                            <span>Ingat username saya di perangkat ini</span>
+                        </label>
+                    </div>
+
+                    <button type="submit" class="btn-violet" :disabled="isLoading">
+                        <span v-if="isLoading" class="spinner-border spinner-border-sm" role="status"></span>
+                        <span v-else>Masuk</span>
+                    </button>
+                </form>
+
+                <div class="auth-divider">Akses Role Sistem</div>
+
+                <div class="role-cards">
+                    <div class="role-card-btn" title="Akses penuh seluruh Program Studi & Manajemen Akun">
+                        <i class="fas fa-user-shield"></i>
+                        <span>Admin Fakultas</span>
+                    </div>
+                    <div class="role-card-btn" title="Pengelolaan data SKL sesuai Program Studi yang ditugaskan">
+                        <i class="fas fa-user-tie"></i>
+                        <span>Operator Prodi</span>
+                    </div>
                 </div>
 
+                <div class="auth-copyright">
+                    &copy; 2026 My-SKL by nono &bull; Fakultas Ekonomi dan Bisnis UNEJ
+                </div>
             </div>
         </div>
     </div>
@@ -57,35 +592,91 @@
             data() {
                 return {
                     username: '',
-                    password: ''
+                    password: '',
+                    showPassword: false,
+                    rememberUsername: false,
+                    errorMessage: '',
+                    isLoading: false,
+                    currentSlide: 0,
+                    slideTimer: null,
+                    slides: [
+                        'Kelola Surat Keterangan Lulus, Cepat & Terstruktur',
+                        'Akses Terintegrasi Admin & Operator Program Studi',
+                        'Cetak SKL & Transkrip Digital dalam Satu Berkas'
+                    ]
                 }
             },
             methods: {
                 async doLogin() {
+                    this.errorMessage = '';
+                    this.isLoading = true;
                     try {
                         const response = await axios.post('/api/skl/login', {
                             username: this.username,
                             password: this.password
                         });
-                        
+
                         if (response.data.status === 'success') {
-                            // Simpan Token JWT
                             localStorage.setItem('skl_jwt_token', response.data.token);
-                            window.location.href = '/index.html'; 
+                            if (response.data.user) {
+                                localStorage.setItem('skl_user', JSON.stringify(response.data.user));
+                            }
+                            if (this.rememberUsername) {
+                                localStorage.setItem('skl_remember_username', this.username);
+                            } else {
+                                localStorage.removeItem('skl_remember_username');
+                            }
+                            if (typeof Swal !== 'undefined') {
+                                await Swal.fire({
+                                    toast: true,
+                                    position: 'top-end',
+                                    icon: 'success',
+                                    title: 'Login berhasil!',
+                                    background: '#2b2738',
+                                    color: '#ffffff',
+                                    showConfirmButton: false,
+                                    timer: 1000,
+                                    timerProgressBar: true
+                                });
+                            }
+                            window.location.href = '/index.html';
                         }
                     } catch (error) {
-                        const message = error.response?.data?.message || 'Login gagal, server error!';
-                        alert(message);
-                        this.password = ''; 
+                        this.errorMessage = error.response?.data?.message || 'Login gagal, server error!';
+                        this.password = '';
+                        if (typeof Swal !== 'undefined') {
+                            Swal.fire({
+                                icon: 'error',
+                                title: 'Login Gagal',
+                                text: this.errorMessage,
+                                background: '#2b2738',
+                                color: '#ffffff',
+                                confirmButtonColor: '#6e54b5'
+                            });
+                        }
+                    } finally {
+                        this.isLoading = false;
                     }
                 }
             },
             mounted() {
                 if (localStorage.getItem('skl_jwt_token')) {
                     window.location.href = '/index.html';
+                    return;
                 }
+                const savedUser = localStorage.getItem('skl_remember_username');
+                if (savedUser) {
+                    this.username = savedUser;
+                    this.rememberUsername = true;
+                }
+                this.slideTimer = setInterval(() => {
+                    this.currentSlide = (this.currentSlide + 1) % this.slides.length;
+                }, 4500);
+            },
+            beforeUnmount() {
+                if (this.slideTimer) clearInterval(this.slideTimer);
             }
-        }).mount('#loginApp');
+        }).mount('#layoutAuthentication');
     </script>
 </body>
 </html>

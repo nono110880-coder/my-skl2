@@ -1,0 +1,22 @@
+{
+  "admin": {
+    "view_dashboard": true,
+    "view_skl": true,
+    "create_skl": true,
+    "edit_skl": true,
+    "delete_skl": true,
+    "upload_transkrip": true,
+    "print_berkas": true,
+    "export_excel": true
+  },
+  "operator": {
+    "view_dashboard": true,
+    "view_skl": true,
+    "create_skl": true,
+    "edit_skl": true,
+    "delete_skl": false,
+    "upload_transkrip": true,
+    "print_berkas": true,
+    "export_excel": true
+  }
+}

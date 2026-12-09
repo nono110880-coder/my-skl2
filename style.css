@@ -1,210 +1,353 @@
-/* Mengatur Latar Belakang Utama */
-body {
-    
-    background-color: #2b1055; 
-    
-    
-    background-image: linear-gradient(
-        135deg, 
-        #122154 0%,   
-        #46225e 45%,  
-        #626042 100%  
-    );
-    
-    
-    min-height: 100vh;
+/* =========================================
+   SB ADMIN STYLE - MY-SKL DASHBOARD
+   ========================================= */
+:root {
+    --sb-topnav-height: 56px;
+    --sb-sidenav-width: 225px;
+}
+
+html, body {
+    height: 100%;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background-color: #f8f9fa;
+    color: #212529;
+}
+
+/* --- TOP NAVBAR --- */
+.sb-topnav {
+    height: var(--sb-topnav-height);
+    z-index: 1039;
+    padding-left: 0;
+}
+
+.sb-topnav .navbar-brand {
+    width: var(--sb-sidenav-width);
     margin: 0;
-    
-    
-    color: #ffffff; 
-}
-
-
-.navbar-custom {
-    background-color: #712cf9; 
-    color: white;
-}
-
-/* =========================================
-   1. GAYA KOTAK PEMBUNGKUS (GLASSMORPHISM)
-   ========================================= */
-
-.container, .card, .form-wrapper, .table-wrapper {
-    background: rgba(33, 37, 41, 0.7) !important; 
-    backdrop-filter: blur(10px); 
-    -webkit-backdrop-filter: blur(10px);
-    border: 1px solid rgba(255, 255, 255, 0.1); 
-    border-radius: 12px;
-    padding: 25px;
-    color: #ffffff;
-    box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.3); 
-    margin-bottom: 20px;
-}
-
-/* =========================================
-   2. GAYA KOTAK FORM (INPUT, SELECT, TEXTAREA)
-   ========================================= */
-input[type="text"],
-input[type="password"], 
-input[type="date"], 
-input[type="number"], 
-select, 
-textarea {
-    background-color: rgba(0, 0, 0, 0.2) !important; 
-    color: #ffffff !important; 
-    border: 1px solid rgba(255, 255, 255, 0.2) !important;
-    border-radius: 6px;
-    padding: 10px 15px;
-    font-size: 16px;
-    width: 100%;
-    box-sizing: border-box;
-    transition: all 0.3s ease;
-}
-
-/* Mengubah warna tulisan panduan (placeholder) */
-input::placeholder, textarea::placeholder {
-    color: rgba(255, 255, 255, 0.5) !important;
-}
-
-/* Efek saat kotak form di-klik / fokus */
-input:focus, select:focus, textarea:focus {
-    background-color: rgba(0, 0, 0, 0.4) !important;
-    border-color: #712cf9 !important; 
-    outline: none;
-    box-shadow: 0 0 0 0.25rem rgba(113, 44, 249, 0.25) !important; 
-}
-
-
-input[type="date"]::-webkit-calendar-picker-indicator {
-    filter: invert(1); 
-}
-
-/* =========================================
-   3. GAYA TABEL TEMA GELAP
-   ========================================= */
-table {
-    width: 100%;
-    border-collapse: collapse;
-    color: #e9ecef;
-}
-
-table th, table td {
-    padding: 10px 15px;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-    text-align: left;
-}
-
-
-table th {
-    background-color: rgba(255, 255, 255, 0.05);
-    color: #ffffff;
+    font-size: 1.15rem;
     font-weight: 600;
-    text-transform: uppercase;
-    font-size: 0.9em;
-    letter-spacing: 0.5px;
+    letter-spacing: 0.2px;
 }
 
-
-table tbody tr:hover {
-    background-color: rgba(255, 255, 255, 0.08);
-    transition: background-color 0.2s ease;
+/* --- LAYOUT SIDENAV --- */
+#layoutSidenav {
+    display: flex;
 }
 
-/* =========================================
-   4. SCROLLBAR UNTUK KOTAK FORM
-   ========================================= */
-
-.form-wrapper {
-    max-height: 100vh; 
-    overflow-y: auto; 
-    padding-right: 15px; 
+#layoutSidenav #layoutSidenav_nav {
+    flex-basis: var(--sb-sidenav-width);
+    flex-shrink: 0;
+    transition: transform 0.15s ease-in-out;
+    z-index: 1038;
+    transform: translateX(calc(var(--sb-sidenav-width) * -1));
 }
 
-/* Mempercantik Scrollbar (Khusus browser Chrome, Edge, Safari) */
-.form-wrapper::-webkit-scrollbar {
-    width: 8px; 
+#layoutSidenav #layoutSidenav_content {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    min-width: 0;
+    flex-grow: 1;
+    min-height: calc(100vh - var(--sb-topnav-height));
+    margin-left: calc(var(--sb-sidenav-width) * -1);
+    transition: margin 0.15s ease-in-out;
 }
 
-.form-wrapper::-webkit-scrollbar-track {
-    background: rgba(255, 255, 255, 0.05); 
-    border-radius: 10px;
-}
-
-.form-wrapper::-webkit-scrollbar-thumb {
-    background: rgba(113, 44, 249, 0.5); 
-    border-radius: 10px;
-}
-
-.form-wrapper::-webkit-scrollbar-thumb:hover {
-    background: rgba(113, 44, 249, 0.9); 
-}
-
-/* =========================================
-   5. SCROLLBAR & STICKY HEADER UNTUK TABEL
-   ========================================= */
-
-.table-responsive {
-    max-height: 84vh; 
-    overflow-y: auto;
-    padding-right: 5px; 
-}
-
-/* Membuat baris judul tabel (Header) tetap menempel di atas saat di-scroll */
-.table-responsive thead th {
-    position: sticky;
+/* Fixed layout */
+.sb-nav-fixed .sb-topnav {
+    position: fixed;
     top: 0;
-    background-color: #8f949b; 
-    z-index: 1; 
-    box-shadow: 0 2px 4px rgba(0,0,0,0.3); 
+    right: 0;
+    left: 0;
+    z-index: 1039;
 }
 
-/* Mempercantik desain Scrollbar Tabel (Seragam dengan kotak form) */
-.table-responsive::-webkit-scrollbar {
-    width: 8px;
-}
-.table-responsive::-webkit-scrollbar-track {
-    background: rgba(255, 255, 255, 0.05);
-    border-radius: 10px;
-}
-.table-responsive::-webkit-scrollbar-thumb {
-    background: rgba(113, 44, 249, 0.5); 
-    border-radius: 10px;
-}
-.table-responsive::-webkit-scrollbar-thumb:hover {
-    background: rgba(113, 44, 249, 0.9); 
+.sb-nav-fixed #layoutSidenav #layoutSidenav_nav {
+    width: var(--sb-sidenav-width);
+    height: 100vh;
+    z-index: 1038;
+    position: fixed;
+    top: 0;
+    left: 0;
 }
 
-/* =========================================
-   6. GARIS BORDER TABEL 
-   ========================================= */
-.table-bordered, 
-.table-bordered th, 
-.table-bordered td {
-    border: 1px solid rgba(130, 130, 130, 0.4) !important; 
+.sb-nav-fixed #layoutSidenav #layoutSidenav_nav .sb-sidenav {
+    padding-top: var(--sb-topnav-height);
 }
 
-table td, table th {
+.sb-nav-fixed #layoutSidenav #layoutSidenav_nav .sb-sidenav .sb-sidenav-menu {
+    overflow-y: auto;
+}
+
+.sb-nav-fixed #layoutSidenav #layoutSidenav_content {
+    padding-left: var(--sb-sidenav-width);
+    top: var(--sb-topnav-height);
+    margin-left: 0;
+}
+
+/* Mobile overlay when toggled */
+.sb-sidenav-toggled #layoutSidenav #layoutSidenav_nav {
+    transform: translateX(0);
+}
+
+.sb-sidenav-toggled #layoutSidenav #layoutSidenav_content::before {
+    content: "";
+    display: block;
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: #000;
+    z-index: 1037;
+    opacity: 0.5;
+    transition: opacity 0.3s ease-in-out;
+}
+
+/* Desktop breakpoint */
+@media (min-width: 992px) {
+    #layoutSidenav #layoutSidenav_nav {
+        transform: translateX(0);
+    }
+
+    #layoutSidenav #layoutSidenav_content {
+        margin-left: 0;
+    }
+
+    .sb-sidenav-toggled #layoutSidenav #layoutSidenav_nav {
+        transform: translateX(calc(var(--sb-sidenav-width) * -1));
+    }
+
+    .sb-sidenav-toggled #layoutSidenav #layoutSidenav_content {
+        margin-left: calc(var(--sb-sidenav-width) * -1);
+    }
+
+    .sb-sidenav-toggled #layoutSidenav #layoutSidenav_content::before {
+        display: none;
+    }
+}
+
+@media (max-width: 991.98px) {
+    .sb-nav-fixed #layoutSidenav #layoutSidenav_content {
+        padding-left: 0;
+    }
+}
+
+/* --- SIDENAV DARK THEME --- */
+.sb-sidenav {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    flex-wrap: nowrap;
+}
+
+.sb-sidenav .sb-sidenav-menu {
+    flex-grow: 1;
+}
+
+.sb-sidenav .sb-sidenav-menu .nav {
+    flex-direction: column;
+    flex-wrap: nowrap;
+}
+
+.sb-sidenav .sb-sidenav-menu .nav .sb-sidenav-menu-heading {
+    padding: 1.5rem 1rem 0.6rem;
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+
+.sb-sidenav .sb-sidenav-menu .nav .nav-link {
+    display: flex;
+    align-items: center;
+    padding: 0.7rem 1rem;
+    position: relative;
+    cursor: pointer;
+    font-size: 0.93rem;
+    transition: color 0.15s ease-in-out, background-color 0.15s ease-in-out;
+}
+
+.sb-sidenav .sb-sidenav-menu .nav .nav-link .sb-nav-link-icon {
+    font-size: 0.9rem;
+    width: 1.35rem;
+    text-align: center;
+    margin-right: 0.5rem;
+}
+
+.sb-sidenav .sb-sidenav-footer {
+    padding: 0.75rem 1rem;
+    flex-shrink: 0;
+    font-size: 0.85rem;
+}
+
+.sb-sidenav-dark {
+    background-color: #212529;
+    color: rgba(255, 255, 255, 0.5);
+}
+
+.sb-sidenav-dark .sb-sidenav-menu .sb-sidenav-menu-heading {
+    color: rgba(255, 255, 255, 0.35);
+}
+
+.sb-sidenav-dark .sb-sidenav-menu .nav-link {
+    color: rgba(255, 255, 255, 0.65);
+}
+
+.sb-sidenav-dark .sb-sidenav-menu .nav-link .sb-nav-link-icon {
+    color: rgba(255, 255, 255, 0.35);
+}
+
+.sb-sidenav-dark .sb-sidenav-menu .nav-link:hover {
+    color: #fff;
+    background-color: rgba(255, 255, 255, 0.05);
+}
+
+.sb-sidenav-dark .sb-sidenav-menu .nav-link.active {
+    color: #fff;
+    font-weight: 600;
+    background-color: rgba(255, 255, 255, 0.1);
+}
+
+.sb-sidenav-dark .sb-sidenav-menu .nav-link.active .sb-nav-link-icon {
+    color: #fff;
+}
+
+.sb-sidenav-dark .sb-sidenav-footer {
+    background-color: #343a40;
+    color: rgba(255, 255, 255, 0.7);
+}
+
+/* --- STAT CARDS --- */
+.stat-card {
+    border: none;
+    box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.stat-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 0.35rem 0.75rem rgba(0, 0, 0, 0.12);
+}
+
+.stat-card .stat-value {
+    font-size: 1.75rem;
+    font-weight: 700;
+    line-height: 1.2;
+}
+
+.stat-card .card-footer {
+    background-color: rgba(0, 0, 0, 0.1);
+    border-top: 1px solid rgba(255, 255, 255, 0.15);
+}
+
+/* --- CONTENT CARDS & TABLES --- */
+.card {
+    border: 1px solid rgba(0, 0, 0, 0.125);
+    box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.04);
+}
+
+.card-header {
+    background-color: rgba(0, 0, 0, 0.03);
+    font-weight: 600;
+}
+
+.table thead th {
+    font-size: 0.85rem;
+    font-weight: 600;
+    white-space: nowrap;
     vertical-align: middle;
 }
 
-.footer-surat {
+.table tbody td {
+    vertical-align: middle;
+    font-size: 0.9rem;
+}
+
+.chart-container {
+    position: relative;
+    height: 290px;
     width: 100%;
-    position: absolute;
-    bottom: 30px; /* Jarak dari bawah kertas */
-    left: 0;
+}
+
+/* --- LOGIN PAGE (SB ADMIN AUTH LAYOUT) --- */
+body.sb-auth-page {
+    background-color: #0d6efd;
+}
+
+#layoutAuthentication {
     display: flex;
-    justify-content: space-between; /* Mendorong logo ke ujung kiri dan kanan */
+    flex-direction: column;
+    min-height: 100vh;
+}
+
+#layoutAuthentication #layoutAuthentication_content {
+    min-width: 0;
+    flex-grow: 1;
+}
+
+#layoutAuthentication #layoutAuthentication_footer {
+    min-width: 0;
+}
+
+[v-cloak] {
+    display: none !important;
+}
+
+/* --- USER EDIT MODAL ENHANCEMENTS --- */
+.user-avatar-circle {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    display: inline-flex;
     align-items: center;
-    padding: 0 50px; /* Jarak dari margin kiri dan kanan kertas */
-    box-sizing: border-box;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 1.05rem;
+    letter-spacing: 0.5px;
+    flex-shrink: 0;
 }
 
-.logo-kiri {
-    height: 80px; /* Sesuaikan ukuran logo FIBAA */
-    object-fit: contain;
+.modal-section-card {
+    background-color: #f8f9fa;
+    border: 1px solid #e9ecef;
+    border-radius: 0.5rem;
+    padding: 1rem 1.1rem;
+    margin-bottom: 1rem;
 }
 
-.logo-kanan {
-    height: 80px; /* Sesuaikan ukuran logo BLU */
-    object-fit: contain;
+.modal-section-title {
+    font-size: 0.78rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #495057;
+    margin-bottom: 0.75rem;
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+}
+
+#userModal .modal-body {
+    overflow-y: auto;
+    max-height: calc(100vh - 200px);
+    scrollbar-width: thin;
+}
+
+#userModal .modal-body::-webkit-scrollbar {
+    width: 8px;
+}
+
+#userModal .modal-body::-webkit-scrollbar-track {
+    background: #f1f3f5;
+    border-radius: 4px;
+}
+
+#userModal .modal-body::-webkit-scrollbar-thumb {
+    background: #adb5bd;
+    border-radius: 4px;
+}
+
+#userModal .modal-body::-webkit-scrollbar-thumb:hover {
+    background: #6c757d;
 }

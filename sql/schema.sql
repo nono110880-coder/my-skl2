@@ -1,37 +1,29 @@
--- MySQL Database Schema for SKL App
--- Run this to create the table
+-- PostgreSQL / Supabase Database Schema for Aplikasi SKL
 
-CREATE DATABASE IF NOT EXISTS skl_db;
-USE skl_db;
-
-CREATE TABLE skl (
-  id INT PRIMARY KEY AUTO_INCREMENT,
+CREATE TABLE IF NOT EXISTS skl_mahasiswa (
+  id BIGSERIAL PRIMARY KEY,
   jurusan VARCHAR(255) NOT NULL,
-  prodi VARCHAR(255) NOT NULL,
+  program_studi VARCHAR(255) NOT NULL,
   nomor_surat VARCHAR(100) NOT NULL,
-  nama VARCHAR(255) NOT NULL,
+  nama_mahasiswa VARCHAR(255) NOT NULL,
   nim VARCHAR(50) UNIQUE NOT NULL,
-  tempat_lahir VARCHAR(255) NOT NULL,
-  tanggal_lahir DATE NOT NULL,
-  tanggal_lulus DATE NOT NULL,
-  judul_ta TEXT NOT NULL,
+  tempat_lahir VARCHAR(255),
+  tanggal_lahir DATE,
+  tanggal_lulus DATE,
+  judul_tugas_akhir TEXT,
   nin VARCHAR(100),
   nomor_transkrip VARCHAR(100),
-  ipk DECIMAL(3,2) CHECK (ipk BETWEEN 0.00 AND 4.00) NOT NULL,
-  predikat VARCHAR(100) NOT NULL,
-  tanggal_pembuatan DATE NOT NULL,
-  is_printed BOOLEAN DEFAULT FALSE,
-  is_deleted BOOLEAN DEFAULT FALSE,
-  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+  ipk NUMERIC(3,2) CHECK (ipk >= 0.00 AND ipk <= 4.00) NOT NULL,
+  predikat VARCHAR(100),
+  tanggal_pembuatan_surat DATE NOT NULL,
+  created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
 -- Indexes for performance
-CREATE INDEX idx_nim ON skl(nim);
-CREATE INDEX idx_nama ON skl(nama);
-CREATE INDEX idx_nomorsurat ON skl(nomor_surat);
-CREATE INDEX idx_isdeleted ON skl(is_deleted);
+CREATE INDEX IF NOT EXISTS idx_skl_nim ON skl_mahasiswa(nim);
+CREATE INDEX IF NOT EXISTS idx_skl_nama ON skl_mahasiswa(nama_mahasiswa);
+CREATE INDEX IF NOT EXISTS idx_skl_prodi ON skl_mahasiswa(program_studi);
+CREATE INDEX IF NOT EXISTS idx_skl_nomor_surat ON skl_mahasiswa(nomor_surat);
 
--- Insert sample data
-INSERT INTO skl (jurusan, prodi, nomor_surat, nama, nim, tempat_lahir, tanggal_lahir, tanggal_lulus, judul_ta, nin, nomor_transkrip, ipk, predikat, tanggal_pembuatan) VALUES
-('Ilmu Ekonomi dan Studi Pembangunan', 'S1 Ekonomi Pembangunan', 'SKL/001/2024', 'Ahmad Santoso', '2021001', 'Jakarta', '1999-05-15', '2024-06-30', 'Pengaruh Kebijakan Moneter terhadap Pertumbuhan Ekonomi', 'NIN123456', 'TR/001/2024', 3.85, 'Sangat Memuaskan', '2024-09-10');
+-- Supabase Storage Bucket yang dibutuhkan:
+-- Nama bucket: 'transkrip' (menyimpan file PDF dengan format 'transkrip_<id>.pdf')

@@ -3,209 +3,1130 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Aplikasi SKL Mahasiswa</title>
+    <title>Dashboard - My-SKL Admin</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet">
     <link href="style.css" rel="stylesheet">
     <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 </head>
-<body>
-    <div id="app" class="container mt-4">
-        <h2 class="mb-4 text-center">SISTEM INPUT DATA SKL (SURAT KETERANGAN LULUS)</h2>
-        
-        <div class="row justify-content-center">
-            
-    <div class="col-12 d-flex flex-column mb-5">
-        
-        <div class="bg-primary text-white p-3 rounded mb-3 shadow-sm">
-            <h5 class="m-0">Form Input Data SKL</h5>
+<body class="sb-nav-fixed">
+    <div id="app" :class="{ 'sb-sidenav-toggled': sidebarToggled }" v-cloak>
+        <!-- TOP NAVBAR -->
+        <nav class="sb-topnav navbar navbar-expand navbar-dark bg-dark shadow-sm">
+            <a class="navbar-brand ps-3" href="#" @click.prevent="switchView('dashboard')">
+                <i class="fas fa-graduation-cap me-2 text-primary"></i>My-SKL Admin
+            </a>
+            <button
+                class="btn btn-link btn-sm order-1 order-lg-0 me-4 me-lg-0 text-white-50"
+                id="sidebarToggle"
+                type="button"
+                @click="toggleSidebar"
+                aria-label="Toggle Sidebar"
+            >
+                <i class="fas fa-bars"></i>
+            </button>
+
+            <!-- Quick Search Bar -->
+            <form class="d-none d-md-inline-block form-inline ms-auto me-0 me-md-3 my-2 my-md-0" @submit.prevent="quickSearch">
+                <div class="input-group input-group-sm">
+                    <input
+                        class="form-control"
+                        type="text"
+                        v-model="searchQuery"
+                        placeholder="Cari NIM atau Nama..."
+                        aria-label="Cari NIM atau Nama"
+                    >
+                    <button class="btn btn-primary" type="submit" title="Cari di Daftar SKL">
+                        <i class="fas fa-search"></i>
+                    </button>
+                </div>
+            </form>
+
+            <!-- User Dropdown -->
+            <ul class="navbar-nav ms-auto ms-md-0 me-3 me-lg-4">
+                <li class="nav-item dropdown">
+                    <a
+                        class="nav-link dropdown-toggle"
+                        id="navbarDropdown"
+                        href="#"
+                        role="button"
+                        data-bs-toggle="dropdown"
+                        aria-expanded="false"
+                    >
+                        <i class="fas fa-user fa-fw"></i>
+                    </a>
+                    <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="navbarDropdown">
+                        <li>
+                            <div class="dropdown-item-text small">
+                                <div class="fw-semibold text-dark">{{ currentUser.nama || 'Pengguna' }}</div>
+                                <div v-if="currentUser.jabatan" class="text-muted" style="font-size: 0.78rem;">{{ currentUser.jabatan }}</div>
+                                <div class="mt-1 d-flex flex-wrap gap-1">
+                                    <span class="badge" :class="isAdmin ? 'bg-primary' : 'bg-secondary'">
+                                        {{ isAdmin ? 'Admin' : 'Operator' }}
+                                    </span>
+                                    <span
+                                        v-if="!isAdmin && currentUserProdiList.length > 0"
+                                        v-for="prodi in currentUserProdiList"
+                                        :key="prodi"
+                                        class="badge bg-info text-dark"
+                                    >
+                                        {{ prodi }}
+                                    </span>
+                                </div>
+                            </div>
+                        </li>
+                        <li><hr class="dropdown-divider"></li>
+                        <li>
+                            <a class="dropdown-item" href="#" @click.prevent="openChangePasswordModal">
+                                <i class="fas fa-key me-1 text-muted"></i> Ganti Password
+                            </a>
+                        </li>
+                        <li>
+                            <a class="dropdown-item text-danger" href="#" @click.prevent="logout">
+                                <i class="fas fa-sign-out-alt me-1"></i> Logout
+                            </a>
+                        </li>
+                    </ul>
+                </li>
+            </ul>
+        </nav>
+
+        <!-- SIDENAV + CONTENT WRAPPER -->
+        <div id="layoutSidenav">
+            <!-- LEFT SIDEBAR -->
+            <div id="layoutSidenav_nav">
+                <nav class="sb-sidenav accordion sb-sidenav-dark" id="sidenavAccordion">
+                    <div class="sb-sidenav-menu">
+                        <div class="nav">
+                            <div class="sb-sidenav-menu-heading" v-if="can('view_dashboard')">Core</div>
+                            <a
+                                v-if="can('view_dashboard')"
+                                class="nav-link"
+                                :class="{ active: activeView === 'dashboard' }"
+                                href="#"
+                                @click.prevent="switchView('dashboard')"
+                            >
+                                <div class="sb-nav-link-icon"><i class="fas fa-tachometer-alt"></i></div>
+                                Dashboard
+                            </a>
+
+                            <div class="sb-sidenav-menu-heading" v-if="can('create_skl') || can('view_skl')">Manajemen SKL</div>
+                            <a
+                                v-if="can('create_skl') || (form.id && activeView === 'form')"
+                                class="nav-link"
+                                :class="{ active: activeView === 'form' }"
+                                href="#"
+                                @click.prevent="openNewForm"
+                            >
+                                <div class="sb-nav-link-icon"><i class="fas fa-file-signature"></i></div>
+                                {{ form.id && activeView === 'form' ? 'Edit Data SKL' : 'Input Data SKL' }}
+                            </a>
+                            <a
+                                v-if="can('view_skl')"
+                                class="nav-link justify-content-between"
+                                :class="{ active: activeView === 'table' }"
+                                href="#"
+                                @click.prevent="switchView('table')"
+                            >
+                                <span class="d-flex align-items-center">
+                                    <div class="sb-nav-link-icon"><i class="fas fa-table"></i></div>
+                                    Daftar Data SKL
+                                </span>
+                                <span class="badge bg-primary rounded-pill">{{ dataList.length }}</span>
+                            </a>
+
+                            <div class="sb-sidenav-menu-heading">Utilitas</div>
+                            <a v-if="can('export_excel')" class="nav-link" href="#" @click.prevent="exportExcel">
+                                <div class="sb-nav-link-icon"><i class="fas fa-file-excel"></i></div>
+                                Export Excel
+                            </a>
+                            <a
+                                v-if="isAdmin"
+                                class="nav-link"
+                                :class="{ active: activeView === 'users' }"
+                                href="#"
+                                @click.prevent="openUsersView"
+                            >
+                                <div class="sb-nav-link-icon"><i class="fas fa-users-cog"></i></div>
+                                Manajemen Akun
+                            </a>
+                            <a
+                                v-if="isAdmin"
+                                class="nav-link"
+                                :class="{ active: activeView === 'permissions' }"
+                                href="#"
+                                @click.prevent="openPermissionsView"
+                            >
+                                <div class="sb-nav-link-icon"><i class="fas fa-user-shield"></i></div>
+                                Manajemen Akses
+                            </a>
+                            <a class="nav-link" href="#" @click.prevent="openChangePasswordModal">
+                                <div class="sb-nav-link-icon"><i class="fas fa-key"></i></div>
+                                Ganti Password
+                            </a>
+                            <a class="nav-link text-danger" href="#" @click.prevent="logout">
+                                <div class="sb-nav-link-icon text-danger"><i class="fas fa-sign-out-alt"></i></div>
+                                Logout
+                            </a>
+                        </div>
+                    </div>
+                    <div class="sb-sidenav-footer">
+                        <div class="small">Logged in as:</div>
+                        <div class="fw-semibold text-white d-flex align-items-center justify-content-between mt-1">
+                            <span class="text-truncate me-1">{{ currentUser.nama || 'Pengguna' }}</span>
+                            <span class="badge" :class="isAdmin ? 'bg-primary' : 'bg-secondary'">
+                                {{ isAdmin ? 'Admin' : 'Operator' }}
+                            </span>
+                        </div>
+                        <div
+                            v-if="!isAdmin && currentUserProdiList.length > 0"
+                            class="small text-info text-truncate mt-1"
+                            :title="currentUserProdiList.join(', ')"
+                        >
+                            <i class="fas fa-university me-1"></i>
+                            {{ currentUserProdiList.length === 1 ? currentUserProdiList[0] : currentUserProdiList.length + ' Program Studi' }}
+                        </div>
+                    </div>
+                </nav>
+            </div>
+
+            <!-- MAIN CONTENT -->
+            <div id="layoutSidenav_content" @click="closeSidebarOnMobile">
+                <main>
+                    <div class="container-fluid px-4">
+
+                        <!-- ==================== VIEW 1: DASHBOARD ==================== -->
+                        <div v-if="activeView === 'dashboard' && can('view_dashboard')">
+                            <div class="d-flex justify-content-between align-items-center mt-4">
+                                <h1 class="h2 mb-0 fw-semibold">Dashboard</h1>
+                                <button v-if="can('create_skl')" class="btn btn-primary btn-sm" @click="openNewForm">
+                                    <i class="fas fa-plus me-1"></i> Input SKL Baru
+                                </button>
+                            </div>
+                            <ol class="breadcrumb mb-4 mt-1">
+                                <li class="breadcrumb-item active">Dashboard</li>
+                            </ol>
+
+                            <!-- 4 KPI Stat Cards -->
+                            <div class="row">
+                                <div class="col-xl-3 col-md-6">
+                                    <div class="card bg-primary text-white mb-4 stat-card">
+                                        <div class="card-body d-flex align-items-center justify-content-between">
+                                            <div>
+                                                <div class="small text-white-50 text-uppercase fw-semibold">Total Data SKL</div>
+                                                <div class="stat-value mt-1">{{ totalSkl }}</div>
+                                            </div>
+                                            <i class="fas fa-file-alt fa-2x text-white-50"></i>
+                                        </div>
+                                        <div class="card-footer d-flex align-items-center justify-content-between">
+                                            <a class="small text-white stretched-link text-decoration-none" href="#" @click.prevent="switchView('table')">Lihat Daftar SKL</a>
+                                            <div class="small text-white"><i class="fas fa-angle-right"></i></div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="col-xl-3 col-md-6">
+                                    <div class="card bg-warning text-white mb-4 stat-card">
+                                        <div class="card-body d-flex align-items-center justify-content-between">
+                                            <div>
+                                                <div class="small text-white-50 text-uppercase fw-semibold">SKL Bulan Ini</div>
+                                                <div class="stat-value mt-1">{{ sklBulanIni }}</div>
+                                            </div>
+                                            <i class="fas fa-calendar-check fa-2x text-white-50"></i>
+                                        </div>
+                                        <div class="card-footer d-flex align-items-center justify-content-between">
+                                            <a class="small text-white stretched-link text-decoration-none" href="#" @click.prevent="openNewForm">Input SKL Baru</a>
+                                            <div class="small text-white"><i class="fas fa-angle-right"></i></div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="col-xl-3 col-md-6">
+                                    <div class="card bg-success text-white mb-4 stat-card">
+                                        <div class="card-body d-flex align-items-center justify-content-between">
+                                            <div>
+                                                <div class="small text-white-50 text-uppercase fw-semibold">Dengan Pujian</div>
+                                                <div class="stat-value mt-1">{{ totalDenganPujian }}</div>
+                                            </div>
+                                            <i class="fas fa-award fa-2x text-white-50"></i>
+                                        </div>
+                                        <div class="card-footer d-flex align-items-center justify-content-between">
+                                            <a class="small text-white stretched-link text-decoration-none" href="#" @click.prevent="switchView('table')">Lihat Daftar SKL</a>
+                                            <div class="small text-white"><i class="fas fa-angle-right"></i></div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="col-xl-3 col-md-6">
+                                    <div class="card bg-danger text-white mb-4 stat-card">
+                                        <div class="card-body d-flex align-items-center justify-content-between">
+                                            <div>
+                                                <div class="small text-white-50 text-uppercase fw-semibold">Rata-rata IPK</div>
+                                                <div class="stat-value mt-1">{{ rataRataIpk }}</div>
+                                            </div>
+                                            <i class="fas fa-chart-line fa-2x text-white-50"></i>
+                                        </div>
+                                        <div class="card-footer d-flex align-items-center justify-content-between">
+                                            <a class="small text-white stretched-link text-decoration-none" href="#" @click.prevent="exportExcel">Export Rekap Excel</a>
+                                            <div class="small text-white"><i class="fas fa-angle-right"></i></div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- 2 Charts Row -->
+                            <div class="row">
+                                <div class="col-xl-6">
+                                    <div class="card mb-4">
+                                        <div class="card-header">
+                                            <i class="fas fa-chart-area me-1"></i>
+                                            Tren Penerbitan SKL per Bulan (6 Bulan Terakhir)
+                                        </div>
+                                        <div class="card-body">
+                                            <div class="chart-container">
+                                                <canvas id="sklAreaChart"></canvas>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="col-xl-6">
+                                    <div class="card mb-4">
+                                        <div class="card-header">
+                                            <i class="fas fa-chart-bar me-1"></i>
+                                            Jumlah Lulusan per Program Studi
+                                        </div>
+                                        <div class="card-body">
+                                            <div class="chart-container">
+                                                <canvas id="sklBarChart"></canvas>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- 10 Data SKL Terbaru -->
+                            <div class="card mb-4">
+                                <div class="card-header d-flex justify-content-between align-items-center">
+                                    <span><i class="fas fa-table me-1"></i> 10 Data SKL Terbaru</span>
+                                    <button class="btn btn-outline-primary btn-sm" @click="switchView('table')">
+                                        Lihat Semua <i class="fas fa-arrow-right ms-1"></i>
+                                    </button>
+                                </div>
+                                <div class="card-body">
+                                    <div class="table-responsive">
+                                        <table class="table table-bordered table-hover mb-0">
+                                            <thead class="table-light">
+                                                <tr>
+                                                    <th style="width: 50px;">No</th>
+                                                    <th>NIM</th>
+                                                    <th>Nama Mahasiswa</th>
+                                                    <th>Program Studi</th>
+                                                    <th>No Surat</th>
+                                                    <th>IPK</th>
+                                                    <th style="width: 175px;">Aksi</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                <tr v-if="isLoadingData">
+                                                    <td colspan="7" class="text-center py-4 text-muted">
+                                                        <span class="spinner-border spinner-border-sm me-2"></span> Memuat data SKL...
+                                                    </td>
+                                                </tr>
+                                                <tr v-else-if="recentData.length === 0">
+                                                    <td colspan="7" class="text-center py-4 text-muted">Belum ada data SKL.</td>
+                                                </tr>
+                                                <tr v-for="(item, index) in recentData" :key="item.id">
+                                                    <td>{{ index + 1 }}</td>
+                                                    <td>{{ item.nim }}</td>
+                                                    <td class="fw-medium">{{ item.nama_mahasiswa }}</td>
+                                                    <td>{{ item.program_studi }}</td>
+                                                    <td>{{ item.nomor_surat }}</td>
+                                                    <td><span class="badge bg-light text-dark border">{{ formatIpk(item.ipk) }}</span></td>
+                                                    <td class="text-nowrap">
+                                                        <button v-if="can('edit_skl')" class="btn btn-sm btn-warning me-1" @click="editData(item)">
+                                                            <i class="fas fa-edit me-1"></i>Edit
+                                                        </button>
+                                                        <button v-if="can('print_berkas')" class="btn btn-sm btn-primary" @click="cetakBerkas(item.id)">
+                                                            <i class="fas fa-print me-1"></i>Cetak Berkas
+                                                        </button>
+                                                        <span v-if="!can('edit_skl') && !can('print_berkas')" class="text-muted small">-</span>
+                                                    </td>
+                                                </tr>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- ==================== VIEW 2: INPUT / EDIT FORM ==================== -->
+                        <div v-else-if="activeView === 'form'">
+                            <div class="d-flex justify-content-between align-items-center mt-4">
+                                <h1 class="h2 mb-0 fw-semibold">{{ form.id ? 'Edit Data SKL' : 'Input Data SKL' }}</h1>
+                                <button class="btn btn-outline-secondary btn-sm" @click="switchView('table')">
+                                    <i class="fas fa-arrow-left me-1"></i> Kembali ke Daftar
+                                </button>
+                            </div>
+                            <ol class="breadcrumb mb-4 mt-1">
+                                <li class="breadcrumb-item"><a href="#" @click.prevent="switchView('dashboard')">Dashboard</a></li>
+                                <li class="breadcrumb-item active">{{ form.id ? 'Edit Data SKL' : 'Input Data SKL' }}</li>
+                            </ol>
+
+                            <div class="card mb-4">
+                                <div class="card-header d-flex justify-content-between align-items-center">
+                                    <span>
+                                        <i class="fas fa-file-signature me-1"></i>
+                                        Form {{ form.id ? 'Perubahan Data SKL' : 'Input Data SKL Baru' }}
+                                    </span>
+                                    <span v-if="form.id" class="badge bg-warning text-dark">Mode Edit (ID #{{ form.id }})</span>
+                                    <span v-else class="badge bg-primary">Data Baru</span>
+                                </div>
+                                <div class="card-body">
+                                    <form @submit.prevent="saveData">
+                                        <div class="row">
+                                            <div class="col-md-6 mb-3">
+                                                <label class="form-label fw-semibold">Jurusan</label>
+                                                <select v-model="form.jurusan" class="form-select" required :disabled="isJurusanLockedForOperator" @change="resetProdi">
+                                                    <option value="">Pilih Jurusan</option>
+                                                    <option v-for="jur in allowedJurusanList" :key="jur" :value="jur">{{ jur }}</option>
+                                                </select>
+                                            </div>
+                                            <div class="col-md-6 mb-3">
+                                                <label class="form-label fw-semibold">Program Studi</label>
+                                                <select v-model="form.program_studi" class="form-select" required :disabled="isProdiLockedForOperator">
+                                                    <option value="">Pilih Prodi</option>
+                                                    <option v-for="prodi in allowedProdiForForm" :key="prodi" :value="prodi">{{ prodi }}</option>
+                                                </select>
+                                                <div v-if="!isAdmin && currentUserProdiList.length === 1" class="form-text">Terkunci otomatis sesuai Program Studi akun Anda.</div>
+                                                <div v-else-if="!isAdmin && currentUserProdiList.length > 1" class="form-text">Pilihan dibatasi sesuai Program Studi yang ditugaskan pada akun Anda.</div>
+                                            </div>
+
+                                            <div class="col-md-6 mb-3">
+                                                <label class="form-label fw-semibold">Nama Mahasiswa</label>
+                                                <input type="text" v-model="form.nama_mahasiswa" class="form-control" required>
+                                            </div>
+                                            <div class="col-md-6 mb-3">
+                                                <label class="form-label fw-semibold">NIM</label>
+                                                <input type="text" v-model="form.nim" class="form-control" required>
+                                            </div>
+
+                                            <div class="col-md-6 mb-3">
+                                                <label class="form-label fw-semibold">Tempat Lahir</label>
+                                                <input type="text" v-model="form.tempat_lahir" class="form-control">
+                                            </div>
+                                            <div class="col-md-6 mb-3">
+                                                <label class="form-label fw-semibold">Tanggal Lahir</label>
+                                                <input type="date" v-model="form.tanggal_lahir" class="form-control">
+                                            </div>
+
+                                            <div class="col-md-6 mb-3">
+                                                <label class="form-label fw-semibold">Nomor Surat</label>
+                                                <input type="text" v-model="form.nomor_surat" class="form-control" required>
+                                            </div>
+                                            <div class="col-md-6 mb-3">
+                                                <label class="form-label fw-semibold">Tanggal Surat</label>
+                                                <input type="date" v-model="form.tanggal_pembuatan_surat" class="form-control" required>
+                                            </div>
+
+                                            <div class="col-md-6 mb-3">
+                                                <label class="form-label fw-semibold">NIN (No Ijasah)</label>
+                                                <input type="text" v-model="form.nin" class="form-control" required>
+                                            </div>
+                                            <div class="col-md-6 mb-3">
+                                                <label class="form-label fw-semibold">Nomor Transkrip</label>
+                                                <input type="text" v-model="form.nomor_transkrip" class="form-control">
+                                            </div>
+
+                                            <div class="col-md-4 mb-3">
+                                                <label class="form-label fw-semibold">IPK</label>
+                                                <input type="number" step="0.01" min="0" max="4" v-model="form.ipk" class="form-control" required>
+                                            </div>
+                                            <div class="col-md-4 mb-3">
+                                                <label class="form-label fw-semibold">Predikat</label>
+                                                <select v-model="form.predikat" class="form-select">
+                                                    <option value="">Pilih Predikat</option>
+                                                    <option value="Memuaskan">Memuaskan</option>
+                                                    <option value="Sangat Memuaskan">Sangat Memuaskan</option>
+                                                    <option value="Dengan Pujian">Dengan Pujian</option>
+                                                </select>
+                                            </div>
+                                            <div class="col-md-4 mb-3">
+                                                <label class="form-label fw-semibold">Tanggal Lulus</label>
+                                                <input type="date" v-model="form.tanggal_lulus" class="form-control">
+                                            </div>
+                                        </div>
+
+                                        <div class="mb-3">
+                                            <label class="form-label fw-semibold">Judul Tugas Akhir</label>
+                                            <textarea v-model="form.judul_tugas_akhir" class="form-control" rows="2"></textarea>
+                                        </div>
+
+                                        <div class="mb-4" v-if="can('upload_transkrip')">
+                                            <label class="form-label fw-semibold">Upload Transkrip (PDF)</label>
+                                            <input type="file" ref="transkripInput" accept="application/pdf" class="form-control">
+                                            <div class="form-text">Opsional. Format file harus PDF untuk digabungkan saat cetak berkas.</div>
+                                        </div>
+
+                                        <hr>
+
+                                        <div class="d-flex flex-wrap justify-content-end gap-2">
+                                            <button type="button" class="btn btn-secondary" @click="clearForm">
+                                                <i class="fas fa-eraser me-1"></i> CLEAR
+                                            </button>
+                                            <button type="button" class="btn btn-danger" @click="deleteData" v-if="form.id && can('delete_skl')">
+                                                <i class="fas fa-trash-alt me-1"></i> HAPUS
+                                            </button>
+                                            <button type="submit" class="btn btn-success" :disabled="isSaving">
+                                                <span v-if="isSaving" class="spinner-border spinner-border-sm me-1"></span>
+                                                <i v-else class="fas fa-save me-1"></i>
+                                                {{ form.id ? 'PERBARUI' : 'SIMPAN' }}
+                                            </button>
+                                        </div>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- ==================== VIEW 3: DAFTAR DATA SKL ==================== -->
+                        <div v-else-if="activeView === 'table' && can('view_skl')">
+                            <div class="d-flex justify-content-between align-items-center mt-4">
+                                <h1 class="h2 mb-0 fw-semibold">Daftar Data SKL</h1>
+                                <div class="d-flex gap-2">
+                                    <input type="file" ref="fileInput" @change="processFile" accept=".xlsx, .xls" style="display: none;">
+                                    <!-- Tombol Import tetap disembunyikan menggunakan d-none -->
+                                    <button @click="triggerFileInput" class="btn btn-sm btn-info text-white d-none">
+                                        <i class="fas fa-file-import me-1"></i> Import
+                                    </button>
+                                    <button v-if="can('export_excel')" @click="exportExcel" class="btn btn-sm btn-success">
+                                        <i class="fas fa-file-excel me-1"></i> Export Excel
+                                    </button>
+                                    <button v-if="can('create_skl')" @click="openNewForm" class="btn btn-sm btn-primary">
+                                        <i class="fas fa-plus me-1"></i> Input Baru
+                                    </button>
+                                </div>
+                            </div>
+                            <ol class="breadcrumb mb-4 mt-1">
+                                <li class="breadcrumb-item"><a href="#" @click.prevent="switchView('dashboard')">Dashboard</a></li>
+                                <li class="breadcrumb-item active">Daftar Data SKL</li>
+                            </ol>
+
+                            <div class="card mb-4">
+                                <div class="card-header">
+                                    <i class="fas fa-table me-1"></i>
+                                    Data SKL Mahasiswa
+                                </div>
+                                <div class="card-body">
+                                    <!-- DataTable Controls Toolbar -->
+                                    <div class="row g-2 align-items-center mb-3">
+                                        <div class="col-md-4 d-flex align-items-center gap-2">
+                                            <label class="small text-muted mb-0 text-nowrap">Tampilkan</label>
+                                            <select v-model.number="pageSize" class="form-select form-select-sm w-auto">
+                                                <option :value="10">10</option>
+                                                <option :value="25">25</option>
+                                                <option :value="50">50</option>
+                                                <option :value="100">100</option>
+                                                <option :value="0">Semua</option>
+                                            </select>
+                                            <span class="small text-muted text-nowrap">entri</span>
+                                        </div>
+
+                                        <div class="col-md-8 d-flex flex-wrap flex-md-nowrap justify-content-md-end gap-2">
+                                            <select v-if="isAdmin" v-model="filterProdi" class="form-select form-select-sm w-auto">
+                                                <option value="">Seluruh Program Studi</option>
+                                                <option value="S1 Ekonomi Pembangunan">S1 Ekonomi Pembangunan</option>
+                                                <option value="S1 Ekonomi Syariah">S1 Ekonomi Syariah</option>
+                                                <option value="Magister Ilmu Ekonomi">Magister Ilmu Ekonomi</option>
+                                                <option value="S3 Ilmu Ekonomi">S3 Ilmu Ekonomi</option>
+                                                <option value="S1 Manajemen">S1 Manajemen</option>
+                                                <option value="Manajemen Perusahaan">Manajemen Perusahaan</option>
+                                                <option value="Administrasi Keuangan">Administrasi Keuangan</option>
+                                                <option value="Kesekretariatan">Kesekretariatan</option>
+                                                <option value="Magister Manajemen">Magister Manajemen</option>
+                                                <option value="S3 Ilmu Manajemen">S3 Ilmu Manajemen</option>
+                                                <option value="S1 Akuntansi">S1 Akuntansi</option>
+                                                <option value="D3 Akuntansi">D3 Akuntansi</option>
+                                                <option value="Magister Akuntansi">Magister Akuntansi</option>
+                                                <option value="S3 Ilmu Akuntansi">S3 Ilmu Akuntansi</option>
+                                            </select>
+                                            <select v-else-if="currentUserProdiList.length > 1" v-model="filterProdi" class="form-select form-select-sm w-auto">
+                                                <option value="">Semua Prodi Saya ({{ currentUserProdiList.length }})</option>
+                                                <option v-for="prodi in currentUserProdiList" :key="prodi" :value="prodi">{{ prodi }}</option>
+                                            </select>
+                                            <span v-else class="badge bg-primary d-inline-flex align-items-center px-3 py-2 text-nowrap">
+                                                <i class="fas fa-university me-1"></i> {{ currentUserProdiList[0] || '-' }}
+                                            </span>
+                                            <input
+                                                type="text"
+                                                v-model="searchQuery"
+                                                class="form-control form-control-sm"
+                                                style="max-width: 260px;"
+                                                placeholder="Cari NIM / Nama..."
+                                            >
+                                        </div>
+                                    </div>
+
+                                    <!-- Table -->
+                                    <div class="table-responsive">
+                                        <table class="table table-bordered table-striped table-hover mb-0">
+                                            <thead class="table-light">
+                                                <tr>
+                                                    <th style="width: 55px;">No</th>
+                                                    <th>NIM</th>
+                                                    <th>Nama Mahasiswa</th>
+                                                    <th>Program Studi</th>
+                                                    <th>No Surat</th>
+                                                    <th>IPK</th>
+                                                    <th style="width: 175px;">Aksi</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                <tr v-if="isLoadingData">
+                                                    <td colspan="7" class="text-center py-4 text-muted">
+                                                        <span class="spinner-border spinner-border-sm me-2"></span> Memuat data SKL...
+                                                    </td>
+                                                </tr>
+                                                <tr v-else-if="paginatedData.length === 0">
+                                                    <td colspan="7" class="text-center py-4 text-muted">Tidak ada data yang cocok.</td>
+                                                </tr>
+                                                <tr v-for="(item, index) in paginatedData" :key="item.id">
+                                                    <td>{{ startItem + index }}</td>
+                                                    <td>{{ item.nim }}</td>
+                                                    <td class="fw-medium">{{ item.nama_mahasiswa }}</td>
+                                                    <td>{{ item.program_studi }}</td>
+                                                    <td>{{ item.nomor_surat }}</td>
+                                                    <td><span class="badge bg-light text-dark border">{{ formatIpk(item.ipk) }}</span></td>
+                                                    <td class="text-nowrap">
+                                                        <button v-if="can('edit_skl')" class="btn btn-sm btn-warning me-1" @click="editData(item)">
+                                                            <i class="fas fa-edit me-1"></i>Edit
+                                                        </button>
+                                                        <button v-if="can('print_berkas')" class="btn btn-sm btn-primary" @click="cetakBerkas(item.id)">
+                                                            <i class="fas fa-print me-1"></i>Cetak Berkas
+                                                        </button>
+                                                        <span v-if="!can('edit_skl') && !can('print_berkas')" class="text-muted small">-</span>
+                                                    </td>
+                                                </tr>
+                                            </tbody>
+                                        </table>
+                                    </div>
+
+                                    <!-- Pagination Footer -->
+                                    <div class="d-flex flex-wrap justify-content-between align-items-center mt-3 gap-2">
+                                        <div class="small text-muted">
+                                            Menampilkan {{ filteredData.length === 0 ? 0 : startItem }} sampai {{ endItem }} dari {{ filteredData.length }} data
+                                        </div>
+                                        <nav v-if="totalPages > 1" aria-label="Navigasi halaman">
+                                            <ul class="pagination pagination-sm mb-0">
+                                                <li class="page-item" :class="{ disabled: currentPage === 1 }">
+                                                    <button class="page-link" @click="goToPage(currentPage - 1)">Sebelumnya</button>
+                                                </li>
+                                                <li
+                                                    v-for="page in visiblePages"
+                                                    :key="page"
+                                                    class="page-item"
+                                                    :class="{ active: page === currentPage, disabled: page === '...' }"
+                                                >
+                                                    <button v-if="page !== '...'" class="page-link" @click="goToPage(page)">{{ page }}</button>
+                                                    <span v-else class="page-link">...</span>
+                                                </li>
+                                                <li class="page-item" :class="{ disabled: currentPage === totalPages }">
+                                                    <button class="page-link" @click="goToPage(currentPage + 1)">Berikutnya</button>
+                                                </li>
+                                            </ul>
+                                        </nav>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- ==================== VIEW 4: MANAJEMEN AKUN (ADMIN ONLY) ==================== -->
+                        <div v-else-if="activeView === 'users' && isAdmin">
+                            <div class="d-flex justify-content-between align-items-center mt-4">
+                                <h1 class="h2 mb-0 fw-semibold">Manajemen Akun</h1>
+                                <button class="btn btn-primary btn-sm" @click="openAddUserModal">
+                                    <i class="fas fa-user-plus me-1"></i> Tambah Akun
+                                </button>
+                            </div>
+                            <ol class="breadcrumb mb-4 mt-1">
+                                <li class="breadcrumb-item"><a href="#" @click.prevent="switchView('dashboard')">Dashboard</a></li>
+                                <li class="breadcrumb-item active">Manajemen Akun</li>
+                            </ol>
+
+                            <div class="card mb-4">
+                                <div class="card-header">
+                                    <i class="fas fa-users-cog me-1"></i>
+                                    Daftar Akun Admin & Operator
+                                </div>
+                                <div class="card-body">
+                                    <div class="table-responsive">
+                                        <table class="table table-bordered table-hover mb-0">
+                                            <thead class="table-light">
+                                                <tr>
+                                                    <th style="width: 50px;">No</th>
+                                                    <th>Username</th>
+                                                    <th>Nama &amp; NIP</th>
+                                                    <th>Jabatan</th>
+                                                    <th>Unit / Program Studi</th>
+                                                    <th>Role</th>
+                                                    <th>Status</th>
+                                                    <th style="width: 175px;">Aksi</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                <tr v-if="isLoadingUsers">
+                                                    <td colspan="8" class="text-center py-4 text-muted">
+                                                        <span class="spinner-border spinner-border-sm me-2"></span> Memuat daftar akun...
+                                                    </td>
+                                                </tr>
+                                                <tr v-else-if="usersList.length === 0">
+                                                    <td colspan="8" class="text-center py-4 text-muted">Belum ada akun terdaftar.</td>
+                                                </tr>
+                                                <tr v-for="(u, idx) in usersList" :key="u.id">
+                                                    <td>{{ idx + 1 }}</td>
+                                                    <td class="fw-semibold">
+                                                        {{ u.username }}
+                                                        <span v-if="u.id === currentUser.id" class="badge bg-info text-dark ms-1">Anda</span>
+                                                    </td>
+                                                    <td>
+                                                        <div class="fw-medium">{{ u.nama }}</div>
+                                                        <div class="small text-muted" v-if="u.nip">NIP: {{ u.nip }}</div>
+                                                    </td>
+                                                    <td>{{ u.jabatan || '-' }}</td>
+                                                    <td>
+                                                        <div v-if="formatProdiList(u.unit_prodi).length > 0" class="d-flex flex-wrap gap-1">
+                                                            <span
+                                                                v-for="prodi in formatProdiList(u.unit_prodi)"
+                                                                :key="prodi"
+                                                                class="badge bg-light text-dark border"
+                                                            >
+                                                                {{ prodi }}
+                                                            </span>
+                                                        </div>
+                                                        <span v-else class="text-muted small">Semua Prodi (Fakultas)</span>
+                                                    </td>
+                                                    <td>
+                                                        <span class="badge" :class="u.role === 'admin' ? 'bg-primary' : 'bg-secondary'">
+                                                            {{ u.role === 'admin' ? 'Admin' : 'Operator' }}
+                                                        </span>
+                                                    </td>
+                                                    <td>
+                                                        <span class="badge" :class="u.is_active ? 'bg-success' : 'bg-danger'">
+                                                            {{ u.is_active ? 'Aktif' : 'Nonaktif' }}
+                                                        </span>
+                                                    </td>
+                                                    <td class="text-nowrap">
+                                                        <button class="btn btn-sm btn-warning me-1" @click="openEditUserModal(u)">
+                                                            <i class="fas fa-edit me-1"></i>Edit
+                                                        </button>
+                                                        <button
+                                                            class="btn btn-sm btn-danger"
+                                                            @click="deleteUserAccount(u)"
+                                                            :disabled="u.id === currentUser.id"
+                                                            :title="u.id === currentUser.id ? 'Tidak dapat menghapus akun sendiri' : 'Hapus akun'"
+                                                        >
+                                                            <i class="fas fa-trash-alt me-1"></i>Hapus
+                                                        </button>
+                                                    </td>
+                                                </tr>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- ==================== VIEW 5: MANAJEMEN AKSES (ADMIN ONLY) ==================== -->
+                        <div v-else-if="activeView === 'permissions' && isAdmin">
+                            <div class="d-flex justify-content-between align-items-center mt-4">
+                                <h1 class="h2 mb-0 fw-semibold">Manajemen Akses</h1>
+                                <button class="btn btn-outline-secondary btn-sm" @click="resetAccessPermissions" :disabled="isSavingPermissions">
+                                    <i class="fas fa-undo me-1"></i> Reset Default
+                                </button>
+                            </div>
+                            <ol class="breadcrumb mb-4 mt-1">
+                                <li class="breadcrumb-item"><a href="#" @click.prevent="switchView('dashboard')">Dashboard</a></li>
+                                <li class="breadcrumb-item active">Manajemen Akses</li>
+                            </ol>
+
+                            <div class="alert alert-info d-flex align-items-center small mb-4" role="alert">
+                                <i class="fas fa-info-circle me-2 fa-lg"></i>
+                                <div>
+                                    Atur hak akses fitur untuk role <strong>Operator</strong> di bawah ini. Role <strong>Admin</strong> selalu memiliki akses penuh secara permanen. Perubahan langsung berlaku pada backend maupun tampilan Operator.
+                                </div>
+                            </div>
+
+                            <div class="card mb-4">
+                                <div class="card-header d-flex justify-content-between align-items-center">
+                                    <span><i class="fas fa-user-shield me-1"></i> Matriks Hak Akses Role</span>
+                                    <span class="badge bg-primary">{{ permissionDefinitions.length }} Fitur</span>
+                                </div>
+                                <div class="card-body">
+                                    <div class="table-responsive">
+                                        <table class="table table-bordered table-hover align-middle mb-0">
+                                            <thead class="table-light">
+                                                <tr>
+                                                    <th style="width: 50px;">No</th>
+                                                    <th>Fitur / Hak Akses</th>
+                                                    <th>Keterangan</th>
+                                                    <th class="text-center" style="width: 120px;">Admin</th>
+                                                    <th class="text-center" style="width: 140px;">Operator</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                <tr v-if="isLoadingPermissions">
+                                                    <td colspan="5" class="text-center py-4 text-muted">
+                                                        <span class="spinner-border spinner-border-sm me-2"></span> Memuat pengaturan hak akses...
+                                                    </td>
+                                                </tr>
+                                                <tr v-for="(def, idx) in permissionDefinitions" :key="def.key">
+                                                    <td>{{ idx + 1 }}</td>
+                                                    <td class="fw-semibold">{{ def.label }}</td>
+                                                    <td class="text-muted small">{{ def.description }}</td>
+                                                    <td class="text-center">
+                                                        <div class="form-check form-switch d-inline-flex justify-content-center m-0" title="Admin selalu memiliki akses penuh">
+                                                            <input class="form-check-input" type="checkbox" checked disabled>
+                                                        </div>
+                                                    </td>
+                                                    <td class="text-center">
+                                                        <div class="form-check form-switch d-inline-flex justify-content-center m-0">
+                                                            <input
+                                                                class="form-check-input"
+                                                                type="checkbox"
+                                                                :id="'perm_' + def.key"
+                                                                v-model="operatorPermissions[def.key]"
+                                                            >
+                                                        </div>
+                                                    </td>
+                                                </tr>
+                                            </tbody>
+                                        </table>
+                                    </div>
+
+                                    <div class="d-flex justify-content-end gap-2 mt-4">
+                                        <button type="button" class="btn btn-outline-secondary" @click="resetAccessPermissions" :disabled="isSavingPermissions">
+                                            <i class="fas fa-undo me-1"></i> Reset Default
+                                        </button>
+                                        <button type="button" class="btn btn-primary" @click="saveAccessPermissions" :disabled="isSavingPermissions">
+                                            <span v-if="isSavingPermissions" class="spinner-border spinner-border-sm me-1"></span>
+                                            <i v-else class="fas fa-save me-1"></i> Simpan Perubahan
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+                </main>
+
+                <!-- FOOTER -->
+                <footer class="py-4 bg-light mt-auto border-top">
+                    <div class="container-fluid px-4">
+                        <div class="d-flex align-items-center justify-content-between small">
+                            <div class="text-muted">Copyright &copy; 2026 My-SKL by nono.</div>
+                            <div class="text-muted">Fakultas Ekonomi dan Bisnis &bull; Universitas Jember</div>
+                        </div>
+                    </div>
+                </footer>
+            </div>
         </div>
-            
-        <div class="card form-wrapper flex-grow-1">
-            <div class="card-body"> 
-                <form @submit.prevent="saveData">
-                    <div class="row">
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label">Jurusan</label>
-                            <select v-model="form.jurusan" class="form-select" required @change="resetProdi">
-                                <option value="">Pilih Jurusan</option>
-                                <option value="Ilmu Ekonomi dan Studi Pembangunan">Ilmu Ekonomi dan Studi Pembangunan</option>
-                                <option value="Manajemen">Manajemen</option>
-                                <option value="Akuntansi">Akuntansi</option>
-                            </select>
-                        </div>
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label">Program Studi</label>
-                            <select v-model="form.program_studi" class="form-select" required>
-                                <option value="">Pilih Prodi</option>
-                                <option v-if="form.jurusan === 'Ilmu Ekonomi dan Studi Pembangunan'" value="S1 Ekonomi Pembangunan">S1 Ekonomi Pembangunan</option>
-                                <option v-if="form.jurusan === 'Ilmu Ekonomi dan Studi Pembangunan'" value="S1 Ekonomi Syariah">S1 Ekonomi Syariah</option>   
-                                <option v-if="form.jurusan === 'Ilmu Ekonomi dan Studi Pembangunan'" value="Magister Ilmu Ekonomi">Magister Ilmu Ekonomi</option>
-                                <option v-if="form.jurusan === 'Ilmu Ekonomi dan Studi Pembangunan'" value="S3 Ilmu Ekonomi">S3 Ilmu Ekonomi</option>
-                                <option v-if="form.jurusan === 'Manajemen'" value="S1 Manajemen">S1 Manajemen</option>
-                                <option v-if="form.jurusan === 'Manajemen'" value="Manajemen Perusahaan">Manajemen Perusahaan</option>
-                                <option v-if="form.jurusan === 'Manajemen'" value="Administrasi Keuangan">Administrasi Keuangan</option>
-                                <option v-if="form.jurusan === 'Manajemen'" value="Kesekretariatan">Kesekretariatan</option>
-                                <option v-if="form.jurusan === 'Manajemen'" value="Magister Manajemen">Magister Manajemen</option>
-                                <option v-if="form.jurusan === 'Manajemen'" value="S3 Ilmu Manajemen">S3 Ilmu Manajemen</option>
-                                <option v-if="form.jurusan === 'Akuntansi'" value="S1 Akuntansi">S1 Akuntansi</option>
-                                <option v-if="form.jurusan === 'Akuntansi'" value="D3 Akuntansi">D3 Akuntansi</option>
-                                <option v-if="form.jurusan === 'Akuntansi'" value="Magister Akuntansi">Magister Akuntansi</option>
-                                <option v-if="form.jurusan === 'Akuntansi'" value="S3 Ilmu Akuntansi">S3 Ilmu Akuntansi</option>
-                            </select>
-                        </div>
 
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label">Nama Mahasiswa</label>
-                            <input type="text" v-model="form.nama_mahasiswa" class="form-control" required>
-                        </div>
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label">NIM</label>
-                            <input type="text" v-model="form.nim" class="form-control" required>
-                        </div>
-
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label">Tempat Lahir</label>
-                            <input type="text" v-model="form.tempat_lahir" class="form-control">
-                        </div>
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label">Tanggal Lahir</label>
-                            <input type="date" v-model="form.tanggal_lahir" class="form-control">
-                        </div>
-
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label">Nomor Surat</label>
-                            <input type="text" v-model="form.nomor_surat" class="form-control" required>
-                        </div>
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label">Tanggal Surat</label>
-                            <input type="date" v-model="form.tanggal_pembuatan_surat" class="form-control" required>
-                        </div>
-
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label">NIN (No Ijasah)</label>
-                            <input type="text" v-model="form.nin" class="form-control" required>
-                        </div>
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label">Nomor Transkrip</label>
-                            <input type="text" v-model="form.nomor_transkrip" class="form-control">
-                        </div>
-
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label">IPK</label>
-                            <input type="number" step="0.01" min="0" max="4" v-model="form.ipk" class="form-control" required>
-                        </div>
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label">Predikat</label>
-                            <select v-model="form.predikat" class="form-select">
-                                <option value="">Pilih Predikat</option>
-                                <option value="Memuaskan">Memuaskan</option>
-                                <option value="Sangat Memuaskan">Sangat Memuaskan</option>
-                                <option value="Dengan Pujian">Dengan Pujian</option>
-                            </select>
-                        </div>
-                        
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label">Tanggal Lulus</label>
-                            <input type="date" v-model="form.tanggal_lulus" class="form-control">
-                        </div>
+        <!-- MODAL: TAMBAH / EDIT AKUN (ADMIN ONLY) -->
+        <div class="modal fade" id="userModal" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+                <form class="modal-content border-0 shadow-lg" @submit.prevent="saveUser">
+                    <div class="modal-header bg-dark text-white">
+                        <h5 class="modal-title d-flex align-items-center">
+                            <i class="fas me-2 text-primary" :class="userForm.id ? 'fa-user-edit' : 'fa-user-plus'"></i>
+                            {{ userForm.id ? 'Edit Akun Pengguna' : 'Tambah Akun Baru' }}
+                        </h5>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
                     </div>
+                    <div class="modal-body p-4">
+                            <!-- Kartu Ringkasan Akun (Mode Edit) -->
+                            <div v-if="userForm.id" class="d-flex flex-wrap align-items-center justify-content-between gap-3 p-3 mb-3 rounded border bg-light">
+                                <div class="d-flex align-items-center gap-3">
+                                    <div
+                                        class="user-avatar-circle text-white"
+                                        :class="userForm.role === 'admin' ? 'bg-primary' : 'bg-secondary'"
+                                    >
+                                        {{ getUserInitials(userForm.nama || userForm.username) }}
+                                    </div>
+                                    <div>
+                                        <div class="fw-bold fs-6 text-dark">
+                                            {{ userForm.nama || userForm.username }}
+                                            <span v-if="userForm.id === currentUser.id" class="badge bg-info text-dark ms-1">Akun Anda</span>
+                                        </div>
+                                        <div class="small text-muted">
+                                            <i class="fas fa-at me-1"></i>{{ userForm.username }}
+                                            <span v-if="userForm.created_at" class="ms-2">
+                                                &bull; <i class="far fa-calendar-alt me-1"></i>Dibuat: {{ formatDateShort(userForm.created_at) }}
+                                            </span>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="d-flex align-items-center gap-2">
+                                    <span class="badge" :class="userForm.role === 'admin' ? 'bg-primary' : 'bg-secondary'">
+                                        {{ userForm.role === 'admin' ? 'Admin' : 'Operator' }}
+                                    </span>
+                                    <span class="badge" :class="userForm.is_active ? 'bg-success' : 'bg-danger'">
+                                        {{ userForm.is_active ? 'Aktif' : 'Nonaktif' }}
+                                    </span>
+                                </div>
+                            </div>
 
-                    <div class="mb-3">
-                        <label class="form-label">Judul Tugas Akhir</label>
-                        <textarea v-model="form.judul_tugas_akhir" class="form-control" rows="2"></textarea>
-                    </div>
+                            <!-- Bagian 1: Informasi Profil -->
+                            <div class="modal-section-card">
+                                <div class="modal-section-title">
+                                    <i class="fas fa-id-card text-primary"></i>
+                                    1. Informasi Profil
+                                </div>
+                                <div class="row g-3">
+                                    <div class="col-md-6">
+                                        <label class="form-label fw-semibold small mb-1">
+                                            Username
+                                            <i v-if="userForm.id" class="fas fa-lock text-muted ms-1" title="Username tidak dapat diubah"></i>
+                                        </label>
+                                        <input
+                                            type="text"
+                                            v-model="userForm.username"
+                                            class="form-control"
+                                            :disabled="Boolean(userForm.id)"
+                                            placeholder="Minimal 3 karakter tanpa spasi"
+                                            required
+                                        >
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label fw-semibold small mb-1">Nama Lengkap <span class="text-danger">*</span></label>
+                                        <input type="text" v-model="userForm.nama" class="form-control" placeholder="Nama lengkap pengguna" required>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label fw-semibold small mb-1">NIP / ID Pegawai</label>
+                                        <input type="text" v-model="userForm.nip" class="form-control" placeholder="Opsional">
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label fw-semibold small mb-1">Jabatan</label>
+                                        <input type="text" v-model="userForm.jabatan" class="form-control" placeholder="Mis. Staf Akademik">
+                                    </div>
+                                </div>
+                            </div>
 
-                    <div class="d-grid gap-2 d-md-flex justify-content-md-end mt-4 align-items-center">
-                        <div class="me-md-auto mb-2 mb-md-0 d-flex align-items-center">
-                            <label class="form-label mb-0 me-2 fw-bold text-nowrap">Upload Transkrip:</label>
-                            <input type="file" ref="transkripInput" accept="application/pdf" class="form-control form-control-sm">
+                            <!-- Bagian 2: Role, Program Studi & Status -->
+                            <div class="modal-section-card">
+                                <div class="modal-section-title">
+                                    <i class="fas fa-user-shield text-primary"></i>
+                                    2. Role, Program Studi &amp; Status
+                                </div>
+                                <div class="row g-3">
+                                    <div class="col-md-6">
+                                        <label class="form-label fw-semibold small mb-1">Role <span class="text-danger">*</span></label>
+                                        <select v-model="userForm.role" class="form-select" required :disabled="userForm.id === currentUser.id">
+                                            <option value="operator">Operator (Dibatasi per Program Studi)</option>
+                                            <option value="admin">Admin (Akses Penuh Semua Prodi)</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-6" v-if="userForm.id">
+                                        <label class="form-label fw-semibold small mb-1">Status Akun</label>
+                                        <div class="d-flex align-items-center justify-content-between px-3 py-2 bg-white border rounded">
+                                            <span class="small" :class="userForm.is_active ? 'text-success fw-semibold' : 'text-danger fw-semibold'">
+                                                {{ userForm.is_active ? 'Aktif (Dapat Login)' : 'Nonaktif (Diblokir)' }}
+                                            </span>
+                                            <div class="form-check form-switch m-0">
+                                                <input
+                                                    class="form-check-input"
+                                                    type="checkbox"
+                                                    id="userActiveSwitch"
+                                                    v-model="userForm.is_active"
+                                                    :disabled="userForm.id === currentUser.id"
+                                                >
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div class="col-12">
+                                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1">
+                                            <label class="form-label fw-semibold small mb-0">
+                                                Unit / Program Studi
+                                                <span v-if="userForm.role === 'operator'" class="text-danger">*</span>
+                                                <span class="badge bg-primary ms-1">{{ userForm.unit_prodi.length }} dipilih</span>
+                                            </label>
+                                            <div class="btn-group btn-group-sm">
+                                                <button type="button" class="btn btn-outline-primary py-0 px-2" @click="selectAllUserProdi">Pilih Semua</button>
+                                                <button type="button" class="btn btn-outline-secondary py-0 px-2" @click="clearUserProdi">Bersihkan</button>
+                                            </div>
+                                        </div>
+                                        <div class="border rounded p-2 bg-white" style="max-height: 220px; overflow-y: auto;">
+                                            <div v-for="(group, gIdx) in jurusanProdiGroups" :key="group.jurusan" :class="{ 'mb-2 pb-2 border-bottom': gIdx < jurusanProdiGroups.length - 1 }">
+                                                <div class="d-flex justify-content-between align-items-center mb-1">
+                                                    <span class="small fw-bold text-primary">{{ group.jurusan }}</span>
+                                                    <button
+                                                        type="button"
+                                                        class="btn btn-link btn-sm p-0 text-decoration-none small"
+                                                        @click="toggleJurusanProdi(group.prodiList)"
+                                                    >
+                                                        {{ isJurusanAllSelected(group.prodiList) ? 'Batal Pilih' : 'Pilih Jurusan' }}
+                                                    </button>
+                                                </div>
+                                                <div class="row g-1">
+                                                    <div class="col-12 col-sm-6" v-for="prodi in group.prodiList" :key="prodi">
+                                                        <div class="form-check">
+                                                            <input
+                                                                class="form-check-input"
+                                                                type="checkbox"
+                                                                :id="'user_prodi_' + prodi.replace(/[^a-zA-Z0-9]/g, '_')"
+                                                                :value="prodi"
+                                                                v-model="userForm.unit_prodi"
+                                                            >
+                                                            <label class="form-check-label small" :for="'user_prodi_' + prodi.replace(/[^a-zA-Z0-9]/g, '_')">
+                                                                {{ prodi }}
+                                                            </label>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div v-if="userForm.role === 'operator'" class="form-text">
+                                            Pilih 1 atau lebih Program Studi. Operator hanya dapat melihat dan mengelola data SKL dari Program Studi yang dipilih.
+                                        </div>
+                                        <div v-else class="form-text">
+                                            Opsional untuk Admin. Kosongkan jika memiliki akses penuh seluruh Program Studi (Fakultas).
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Bagian 3: Keamanan & Reset Password -->
+                            <div class="modal-section-card mb-0">
+                                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                                    <div class="modal-section-title mb-0">
+                                        <i class="fas fa-key text-primary"></i>
+                                        3. {{ userForm.id ? 'Reset Password (Opsional)' : 'Password Akun' }}
+                                    </div>
+                                    <div class="d-flex gap-1">
+                                        <button
+                                            type="button"
+                                            class="btn btn-outline-primary btn-sm py-0 px-2"
+                                            @click="generateRandomPassword"
+                                            title="Buat password acak otomatis"
+                                        >
+                                            <i class="fas fa-random me-1"></i>Generate Acak
+                                        </button>
+                                        <button
+                                            v-if="userForm.password"
+                                            type="button"
+                                            class="btn btn-outline-secondary btn-sm py-0 px-2"
+                                            @click="copyUserPassword"
+                                            title="Salin password"
+                                        >
+                                            <i class="fas fa-copy me-1"></i>Salin
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div class="row g-3">
+                                    <div class="col-md-6">
+                                        <label class="form-label fw-semibold small mb-1">
+                                            {{ userForm.id ? 'Password Baru' : 'Password' }}
+                                            <span v-if="!userForm.id" class="text-danger">*</span>
+                                        </label>
+                                        <div class="input-group">
+                                            <input
+                                                :type="showUserPassword ? 'text' : 'password'"
+                                                v-model="userForm.password"
+                                                class="form-control"
+                                                :required="!userForm.id"
+                                                :placeholder="userForm.id ? 'Kosongkan jika tidak diubah' : 'Minimal 6 karakter'"
+                                            >
+                                            <button
+                                                type="button"
+                                                class="btn btn-outline-secondary"
+                                                @click="showUserPassword = !showUserPassword"
+                                                :title="showUserPassword ? 'Sembunyikan password' : 'Lihat password'"
+                                            >
+                                                <i class="fas" :class="showUserPassword ? 'fa-eye-slash' : 'fa-eye'"></i>
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label fw-semibold small mb-1">
+                                            Konfirmasi Password
+                                            <span v-if="!userForm.id || userForm.password" class="text-danger">*</span>
+                                        </label>
+                                        <input
+                                            :type="showUserPassword ? 'text' : 'password'"
+                                            v-model="userForm.confirm_password"
+                                            class="form-control"
+                                            :required="!userForm.id || Boolean(userForm.password)"
+                                            :disabled="Boolean(userForm.id) && !userForm.password"
+                                            placeholder="Ulangi password"
+                                        >
+                                        <div v-if="userForm.password && userForm.confirm_password" class="small mt-1">
+                                            <span v-if="userForm.password === userForm.confirm_password" class="text-success">
+                                                <i class="fas fa-check-circle me-1"></i>Password cocok
+                                            </span>
+                                            <span v-else class="text-danger">
+                                                <i class="fas fa-times-circle me-1"></i>Password tidak cocok
+                                            </span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
-                        <button type="button" class="btn btn-secondary" @click="clearForm">CLEAR</button>
-                        <button type="button" class="btn btn-danger" @click="deleteData" v-if="form.id">HAPUS</button>
-                        <button type="submit" class="btn btn-success">SIMPAN</button>
-                        <button type="button" class="btn btn-sm btn-danger ms-md-3" onclick="localStorage.removeItem('skl_jwt_token'); window.location.href='/login.html';">Logout</button>
-                    </div>
+                        <div class="modal-footer bg-light">
+                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                                <i class="fas fa-times me-1"></i>Batal
+                            </button>
+                            <button type="submit" class="btn btn-primary" :disabled="isSavingUser">
+                                <span v-if="isSavingUser" class="spinner-border spinner-border-sm me-1"></span>
+                                <i v-else class="fas fa-save me-1"></i>
+                                {{ userForm.id ? 'Simpan Perubahan' : 'Buat Akun' }}
+                            </button>
+                        </div>
                 </form>
             </div>
         </div>
-    </div>
 
-    <div class="col-12 d-flex flex-column">
-        
-        <div class="bg-secondary text-white p-3 rounded mb-3 shadow-sm d-flex justify-content-between align-items-center">
-            <h5 class="m-0 font-weight-bold">Daftar Data SKL</h5>
-
-            <div class="d-flex gap-2 w-90 ms-3 justify-content-end">
-                
-                <select v-model="filterProdi" class="form-select form-select-sm w-auto" style="background-color: rgba(255,255,255,0.8); color: black;">
-                    <option value="">Seluruh Program Studi</option>
-                    <option value="S1 Ekonomi Pembangunan">S1 Ekonomi Pembangunan</option>
-                    <option value="S1 Ekonomi Syariah">S1 Ekonomi Syariah</option>
-                    <option value="Magister Ilmu Ekonomi">Magister Ilmu Ekonomi</option>
-                    <option value="S3 Ilmu Ekonomi">S3 Ilmu Ekonomi</option>
-                    <option value="S1 Manajemen">S1 Manajemen</option>
-                    <option value="Manajemen Perusahaan">Manajemen Perusahaan</option>
-                    <option value="Administrasi Keuangan">Administrasi Keuangan</option>
-                    <option value="Kesekretariatan">Kesekretariatan</option>
-                    <option value="Magister Manajemen">Magister Manajemen</option>
-                    <option value="S3 Ilmu Manajemen">S3 Ilmu Manajemen</option>
-                    <option value="S1 Akuntansi">S1 Akuntansi</option>
-                    <option value="D3 Akuntansi">D3 Akuntansi</option>
-                    <option value="Magister Akuntansi">Magister Akuntansi</option>
-                    <option value="S3 Ilmu Akuntansi">S3 Ilmu Akuntansi</option>
-                </select>
-
-                <input type="text" v-model="searchQuery" class="form-control form-control-sm w-100" placeholder="Cari NIM / Nama..." style="background-color: rgba(255,255,255,0.8); color: black;">
-                <input type="file" ref="fileInput" @change="processFile" accept=".xlsx, .xls" style="display: none;">
-                <!-- Tombol Import disembunyikan menggunakan class d-none -->
-                <button @click="triggerFileInput" class="btn btn-sm btn-info text-white text-nowrap fw-bold d-none">📤 IMPORT</button>
-                <button @click="exportExcel" class="btn btn-sm btn-success text-nowrap fw-bold">📥 EXPORT</button>
-                
-            </div>
-        </div>
-                        
-        <div class="card table-wrapper flex-grow-1">
-            <div class="card-body">
-                <div class="table-responsive">
-                    <table class="table text-white mb-0">
-                        <thead>
-                            <tr>
-                                <th>No</th>
-                                <th>NIM</th>
-                                <th>Nama</th>
-                                <th>Prodi</th>
-                                <th>No Surat</th>
-                                <th>Aksi</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr v-for="(item, index) in filteredData" :key="item.id">
-                                <td>{{ index + 1 }}</td>
-                                <td>{{ item.nim }}</td>
-                                <td>{{ item.nama_mahasiswa }}</td>
-                                <td>{{ item.program_studi }}</td>
-                                <td>{{ item.nomor_surat }}</td>
-                                <td>
-                                    <button class="btn btn-sm btn-warning me-1 mb-1" @click="editData(item)">Edit</button>
-                                    <button class="btn btn-sm btn-primary mb-1" @click="cetakBerkas(item.id)">Cetak Berkas</button>
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
+        <!-- MODAL: GANTI PASSWORD SENDIRI -->
+        <div class="modal fade" id="changePasswordModal" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title">
+                            <i class="fas fa-key me-2 text-primary"></i>Ganti Password
+                        </h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <form @submit.prevent="submitChangePassword">
+                        <div class="modal-body">
+                            <div class="mb-3">
+                                <label class="form-label fw-semibold">Password Lama</label>
+                                <input type="password" v-model="passwordForm.current_password" class="form-control" required>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label fw-semibold">Password Baru</label>
+                                <input type="password" v-model="passwordForm.new_password" class="form-control" placeholder="Minimal 6 karakter" required>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label fw-semibold">Konfirmasi Password Baru</label>
+                                <input type="password" v-model="passwordForm.confirm_password" class="form-control" required>
+                            </div>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
+                            <button type="submit" class="btn btn-primary" :disabled="isChangingPassword">
+                                <span v-if="isChangingPassword" class="spinner-border spinner-border-sm me-1"></span>
+                                Simpan Password
+                            </button>
+                        </div>
+                    </form>
                 </div>
             </div>
         </div>
     </div>
-</div>
-        
-    <footer class="text-center text-lg-start mt-4 text-white">
-        <div class="text-center p-3" style="background-color: rgba(0, 0, 0, 0.2); border-top: 1px solid rgba(255, 255, 255, 0.1);">
-            &copy; 2026 My-SKL. copyright by nono.
-        </div>
-    </footer>   
 
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script src="app.js"></script>
 </body>
 </html>
