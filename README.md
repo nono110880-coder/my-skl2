@@ -62,9 +62,7 @@ my-skl/
     ├── .env                   # Konfigurasi environment (tidak di-commit ke Git)
     ├── assets/                # Logo & template PDF kop surat (kop surat SKL.pdf)
     ├── config/
-    │   ├── db.js              # Koneksi Supabase client
-    │   ├── users.json         # Penyimpanan akun Admin & Operator (auto-generated)
-    │   └── permissions.json   # Pengaturan hak akses dinamis (auto-generated)
+    │   └── db.js              # Koneksi Supabase client
     ├── controllers/
     │   ├── sklController.js   # Logika CRUD SKL, login, upload transkrip, & cetak PDF
     │   └── userController.js  # Logika profil, manajemen akun, & manajemen akses
@@ -84,7 +82,7 @@ my-skl/
 ## Prasyarat
 
 - **Node.js** versi `18.x` atau lebih baru
-- **Akun & Proyek Supabase** (untuk tabel `skl_mahasiswa` dan storage bucket `transkrip`)
+- **Akun & Proyek Supabase** (untuk tabel `skl_mahasiswa`, `app_users`, `app_permissions`, dan storage bucket `transkrip`)
 
 ---
 
@@ -99,7 +97,7 @@ cd my-skl
 
 ### 2. Siapkan Database & Storage di Supabase
 
-1. Buka **SQL Editor** pada dashboard Supabase Anda, lalu jalankan isi file [`sql/schema.sql`](sql/schema.sql) untuk membuat tabel `skl_mahasiswa` beserta indeksnya.
+1. Buka **SQL Editor** pada dashboard Supabase Anda, lalu jalankan isi file [`sql/schema.sql`](sql/schema.sql) untuk membuat tabel `skl_mahasiswa`, `app_users`, dan `app_permissions` beserta indeksnya.
 2. Buka menu **Storage** di Supabase, lalu buat bucket baru dengan nama:
    ```text
    transkrip
@@ -137,7 +135,7 @@ Server Express akan berjalan di `http://localhost:5000` dan langsung menyajikan 
 
 ## Akun Default
 
-Saat server dijalankan pertama kali (jika `server/config/users.json` belum ada), sistem otomatis membuat dua akun awal:
+Saat server dijalankan pertama kali (jika tabel `app_users` di Supabase masih kosong), sistem otomatis membuat dua akun awal:
 
 | Role | Username | Password Default | Akses |
 | :--- | :--- | :--- | :--- |

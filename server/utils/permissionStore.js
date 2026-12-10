@@ -1,7 +1,9 @@
 const fs = require('fs');
 const path = require('path');
+const supabase = require('../config/db');
 
-const PERMISSIONS_FILE = path.resolve(__dirname, '../config/permissions.json');
+const LEGACY_PERMISSIONS_FILE = path.resolve(__dirname, '../config/permissions.json');
+const PERMISSIONS_TABLE = 'app_permissions';
 
 const PERMISSION_DEFINITIONS = [
     {
@@ -69,49 +71,100 @@ const getDefaultPermissions = () => ({
     }
 });
 
-const ensurePermissionsFile = () => {
-    if (fs.existsSync(PERMISSIONS_FILE)) return;
-    fs.mkdirSync(path.dirname(PERMISSIONS_FILE), { recursive: true });
-    fs.writeFileSync(PERMISSIONS_FILE, JSON.stringify(getDefaultPermissions(), null, 2), 'utf8');
+const loadLegacyOperatorPermissions = () => {
+    const defaults = getDefaultPermissions();
+    if (!fs.existsSync(LEGACY_PERMISSIONS_FILE)) return defaults.operator;
+    try {
+        const raw = fs.readFileSync(LEGACY_PERMISSIONS_FILE, 'utf8');
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.operator) {
+            return { ...defaults.operator, ...parsed.operator };
+        }
+    } catch (err) {
+        console.error('Gagal membaca legacy permissions.json:', err.message);
+    }
+    return defaults.operator;
 };
 
-const readPermissions = () => {
-    ensurePermissionsFile();
+const ensureInitialPermissions = async () => {
+    const { data, error } = await supabase
+        .from(PERMISSIONS_TABLE)
+        .select('role')
+        .eq('role', 'operator')
+        .maybeSingle();
+
+    if (error) {
+        console.error(
+            `[permissionStore] Gagal mengakses tabel '${PERMISSIONS_TABLE}' di Supabase:`,
+            error.message,
+            '\nPastikan Anda sudah menjalankan SQL dari file sql/schema.sql di Supabase SQL Editor.'
+        );
+        return false;
+    }
+
+    if (data) return true;
+
+    const initialOperatorPerms = loadLegacyOperatorPermissions();
+    const { error: upsertError } = await supabase
+        .from(PERMISSIONS_TABLE)
+        .upsert([
+            {
+                role: 'operator',
+                permissions: initialOperatorPerms,
+                updated_at: new Date().toISOString()
+            }
+        ], { onConflict: 'role' });
+
+    if (upsertError) {
+        console.error(`[permissionStore] Gagal seeding hak akses awal:`, upsertError.message);
+        return false;
+    }
+
+    console.log(`[permissionStore] Berhasil menginisialisasi hak akses Operator ke Supabase (${PERMISSIONS_TABLE}).`);
+    return true;
+};
+
+const readPermissions = async () => {
+    const defaults = getDefaultPermissions();
     try {
-        const raw = fs.readFileSync(PERMISSIONS_FILE, 'utf8');
-        const parsed = JSON.parse(raw);
-        const defaults = getDefaultPermissions();
+        const { data, error } = await supabase
+            .from(PERMISSIONS_TABLE)
+            .select('permissions')
+            .eq('role', 'operator')
+            .maybeSingle();
+
+        if (error) {
+            console.error('[permissionStore] Error membaca hak akses:', error.message);
+            return defaults;
+        }
+
         return {
             admin: defaults.admin,
             operator: {
                 ...defaults.operator,
-                ...(parsed && parsed.operator ? parsed.operator : {})
+                ...(data && data.permissions ? data.permissions : {})
             }
         };
-    } catch {
-        return getDefaultPermissions();
+    } catch (err) {
+        console.error('[permissionStore] Exception membaca hak akses:', err.message);
+        return defaults;
     }
 };
 
-const writePermissions = (data) => {
-    fs.mkdirSync(path.dirname(PERMISSIONS_FILE), { recursive: true });
-    fs.writeFileSync(PERMISSIONS_FILE, JSON.stringify(data, null, 2), 'utf8');
-};
-
-const getRolePermissions = (role) => {
-    const all = readPermissions();
+const getRolePermissions = async (role) => {
+    const all = await readPermissions();
     if (role === 'admin') return { ...all.admin };
     return { ...all.operator };
 };
 
-const hasPermission = (role, permissionKey) => {
+const hasPermission = async (role, permissionKey) => {
     if (role === 'admin') return true;
-    const perms = getRolePermissions(role);
+    const perms = await getRolePermissions(role);
     return Boolean(perms[permissionKey]);
 };
 
-const updateOperatorPermissions = (newOperatorPerms = {}) => {
-    const current = readPermissions();
+const updateOperatorPermissions = async (newOperatorPerms = {}) => {
+    const current = await readPermissions();
     const updatedOperator = { ...current.operator };
 
     for (const def of PERMISSION_DEFINITIONS) {
@@ -120,24 +173,44 @@ const updateOperatorPermissions = (newOperatorPerms = {}) => {
         }
     }
 
-    const next = {
+    const { error } = await supabase
+        .from(PERMISSIONS_TABLE)
+        .upsert([
+            {
+                role: 'operator',
+                permissions: updatedOperator,
+                updated_at: new Date().toISOString()
+            }
+        ], { onConflict: 'role' });
+
+    if (error) throw new Error(error.message);
+
+    return {
         admin: getDefaultPermissions().admin,
         operator: updatedOperator
     };
-
-    writePermissions(next);
-    return next;
 };
 
-const resetPermissions = () => {
+const resetPermissions = async () => {
     const defaults = getDefaultPermissions();
-    writePermissions(defaults);
+    const { error } = await supabase
+        .from(PERMISSIONS_TABLE)
+        .upsert([
+            {
+                role: 'operator',
+                permissions: defaults.operator,
+                updated_at: new Date().toISOString()
+            }
+        ], { onConflict: 'role' });
+
+    if (error) throw new Error(error.message);
     return defaults;
 };
 
 module.exports = {
     PERMISSION_DEFINITIONS,
-    ensurePermissionsFile,
+    ensureInitialPermissions,
+    ensurePermissionsFile: ensureInitialPermissions,
     readPermissions,
     getRolePermissions,
     hasPermission,

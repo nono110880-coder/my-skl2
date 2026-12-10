@@ -7,8 +7,12 @@ const userRoutes = require('./routes/userRoutes');
 const userStore = require('./utils/userStore');
 const permissionStore = require('./utils/permissionStore');
 
-userStore.ensureUsersFile();
-permissionStore.ensurePermissionsFile();
+Promise.all([
+    userStore.ensureInitialUsers(),
+    permissionStore.ensureInitialPermissions()
+]).catch(err => {
+    console.error('Error inisialisasi data awal Supabase:', err.message);
+});
 
 const app = express();
 app.set('trust proxy', true);

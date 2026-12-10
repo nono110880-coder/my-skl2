@@ -2,7 +2,7 @@ const jwt = require('../utils/jwt');
 const userStore = require('../utils/userStore');
 const permissionStore = require('../utils/permissionStore');
 
-const authMiddleware = (req, res, next) => {
+const authMiddleware = async (req, res, next) => {
     const authHeader = req.header('Authorization');
 
     if (!authHeader) {
@@ -23,14 +23,14 @@ const authMiddleware = (req, res, next) => {
 
         const decoded = jwt.verify(token, secret);
 
-        // Sinkronkan status aktif & role terbaru dari userStore jika tersedia
+        // Sinkronkan status aktif & role terbaru dari userStore (Supabase) jika tersedia
         if (decoded.id) {
-            const currentUser = userStore.findById(decoded.id);
+            const currentUser = await userStore.findById(decoded.id);
             if (!currentUser || currentUser.is_active === false) {
                 return res.status(401).json({ status: 'error', message: 'Akun tidak aktif atau telah dihapus.' });
             }
             req.user = {
-                id: currentUser.id,
+                id: Number(currentUser.id),
                 username: currentUser.username,
                 nama: currentUser.nama,
                 nip: currentUser.nip || '',
@@ -58,20 +58,25 @@ const requireRole = (...allowedRoles) => (req, res, next) => {
     next();
 };
 
-const requirePermission = (...requiredPermissions) => (req, res, next) => {
-    if (!req.user) {
-        return res.status(401).json({ status: 'error', message: 'Akses ditolak.' });
-    }
-    if (req.user.role === 'admin') return next();
+const requirePermission = (...requiredPermissions) => async (req, res, next) => {
+    try {
+        if (!req.user) {
+            return res.status(401).json({ status: 'error', message: 'Akses ditolak.' });
+        }
+        if (req.user.role === 'admin') return next();
 
-    const allowed = requiredPermissions.some(perm => permissionStore.hasPermission(req.user.role, perm));
-    if (!allowed) {
-        return res.status(403).json({
-            status: 'error',
-            message: 'Akses ditolak. Hak akses untuk fitur ini dinonaktifkan oleh Admin.'
-        });
+        const perms = await permissionStore.getRolePermissions(req.user.role);
+        const allowed = requiredPermissions.some(perm => Boolean(perms[perm]));
+        if (!allowed) {
+            return res.status(403).json({
+                status: 'error',
+                message: 'Akses ditolak. Hak akses untuk fitur ini dinonaktifkan oleh Admin.'
+            });
+        }
+        next();
+    } catch (error) {
+        return res.status(500).json({ status: 'error', message: 'Gagal memeriksa hak akses.' });
     }
-    next();
 };
 
 authMiddleware.requireRole = requireRole;

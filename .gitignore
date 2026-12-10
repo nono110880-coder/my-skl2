@@ -79,6 +79,10 @@ web_modules/
 .env.production.local
 .env.local
 
+# Legacy local user & permission JSON files (sekarang tersimpan di Supabase)
+server/config/users.json
+server/config/permissions.json
+
 # parcel-bundler cache (https://parceljs.org/)
 .cache
 .parcel-cache

@@ -297,42 +297,51 @@ const loginAdmin = async (req, res) => {
         });
     }
 
-    const user = userStore.findByUsername(username);
-    if (!user || !userStore.verifyPassword(password, user.password_hash)) {
-        return res.status(401).json({
-            status: 'error',
-            message: 'Username atau password salah'
-        });
-    }
-
-    if (user.is_active === false) {
-        return res.status(403).json({
-            status: 'error',
-            message: 'Akun Anda sedang dinonaktifkan. Hubungi Admin.'
-        });
-    }
-
-    const userPayload = {
-        id: user.id,
-        username: user.username,
-        nama: user.nama,
-        nip: user.nip || '',
-        jabatan: user.jabatan || '',
-        unit_prodi: userStore.normalizeUnitProdi(user.unit_prodi),
-        role: user.role
-    };
-
-    const token = jwt.sign(userPayload, secret, { expiresIn: '1d' });
-
-    return res.status(200).json({
-        status: 'success',
-        message: 'Login berhasil',
-        token: token,
-        user: {
-            ...userPayload,
-            permissions: permissionStore.getRolePermissions(user.role)
+    try {
+        const user = await userStore.findByUsername(username);
+        if (!user || !userStore.verifyPassword(password, user.password_hash)) {
+            return res.status(401).json({
+                status: 'error',
+                message: 'Username atau password salah'
+            });
         }
-    });
+
+        if (user.is_active === false) {
+            return res.status(403).json({
+                status: 'error',
+                message: 'Akun Anda sedang dinonaktifkan. Hubungi Admin.'
+            });
+        }
+
+        const userPayload = {
+            id: Number(user.id),
+            username: user.username,
+            nama: user.nama,
+            nip: user.nip || '',
+            jabatan: user.jabatan || '',
+            unit_prodi: userStore.normalizeUnitProdi(user.unit_prodi),
+            role: user.role
+        };
+
+        const token = jwt.sign(userPayload, secret, { expiresIn: '1d' });
+        const permissions = await permissionStore.getRolePermissions(user.role);
+
+        return res.status(200).json({
+            status: 'success',
+            message: 'Login berhasil',
+            token: token,
+            user: {
+                ...userPayload,
+                permissions
+            }
+        });
+    } catch (error) {
+        console.error('Error loginAdmin:', error);
+        return res.status(500).json({
+            status: 'error',
+            message: 'Gagal memverifikasi akun ke database: ' + error.message
+        });
+    }
 };
 
 const getOperatorProdiList = (req) => {

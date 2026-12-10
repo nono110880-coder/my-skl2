@@ -1,20 +1,28 @@
 const userStore = require('../utils/userStore');
 const permissionStore = require('../utils/permissionStore');
 
-const getProfile = (req, res) => {
-    return res.status(200).json({
-        status: 'success',
-        data: {
-            ...req.user,
-            permissions: permissionStore.getRolePermissions(req.user.role)
-        }
-    });
+const getProfile = async (req, res) => {
+    try {
+        const permissions = await permissionStore.getRolePermissions(req.user.role);
+        return res.status(200).json({
+            status: 'success',
+            data: {
+                ...req.user,
+                permissions
+            }
+        });
+    } catch (error) {
+        return res.status(500).json({
+            status: 'error',
+            message: error.message
+        });
+    }
 };
 
-const changePassword = (req, res) => {
+const changePassword = async (req, res) => {
     try {
         const { current_password, new_password } = req.body || {};
-        userStore.changeOwnPassword(req.user.id, current_password, new_password);
+        await userStore.changeOwnPassword(req.user.id, current_password, new_password);
         return res.status(200).json({
             status: 'success',
             message: 'Password berhasil diperbarui.'
@@ -27,9 +35,9 @@ const changePassword = (req, res) => {
     }
 };
 
-const getAllUsers = (req, res) => {
+const getAllUsers = async (req, res) => {
     try {
-        const users = userStore.listUsers();
+        const users = await userStore.listUsers();
         return res.status(200).json({
             status: 'success',
             data: users
@@ -42,9 +50,9 @@ const getAllUsers = (req, res) => {
     }
 };
 
-const createUser = (req, res) => {
+const createUser = async (req, res) => {
     try {
-        const created = userStore.createUser(req.body || {});
+        const created = await userStore.createUser(req.body || {});
         return res.status(201).json({
             status: 'success',
             message: `Akun '${created.username}' berhasil dibuat.`,
@@ -58,9 +66,9 @@ const createUser = (req, res) => {
     }
 };
 
-const updateUser = (req, res) => {
+const updateUser = async (req, res) => {
     try {
-        const updated = userStore.updateUser(req.params.id, req.body || {}, req.user.id);
+        const updated = await userStore.updateUser(req.params.id, req.body || {}, req.user.id);
         if (!updated) {
             return res.status(404).json({
                 status: 'error',
@@ -80,9 +88,9 @@ const updateUser = (req, res) => {
     }
 };
 
-const deleteUser = (req, res) => {
+const deleteUser = async (req, res) => {
     try {
-        const deleted = userStore.deleteUser(req.params.id, req.user.id);
+        const deleted = await userStore.deleteUser(req.params.id, req.user.id);
         if (!deleted) {
             return res.status(404).json({
                 status: 'error',
@@ -102,13 +110,14 @@ const deleteUser = (req, res) => {
     }
 };
 
-const getPermissions = (req, res) => {
+const getPermissions = async (req, res) => {
     try {
+        const permissions = await permissionStore.readPermissions();
         return res.status(200).json({
             status: 'success',
             data: {
                 definitions: permissionStore.PERMISSION_DEFINITIONS,
-                permissions: permissionStore.readPermissions()
+                permissions
             }
         });
     } catch (error) {
@@ -116,10 +125,10 @@ const getPermissions = (req, res) => {
     }
 };
 
-const updatePermissions = (req, res) => {
+const updatePermissions = async (req, res) => {
     try {
         const operatorPerms = (req.body && req.body.operator) ? req.body.operator : req.body;
-        const updated = permissionStore.updateOperatorPermissions(operatorPerms || {});
+        const updated = await permissionStore.updateOperatorPermissions(operatorPerms || {});
         return res.status(200).json({
             status: 'success',
             message: 'Pengaturan hak akses berhasil disimpan.',
@@ -133,9 +142,9 @@ const updatePermissions = (req, res) => {
     }
 };
 
-const resetPermissions = (req, res) => {
+const resetPermissions = async (req, res) => {
     try {
-        const reset = permissionStore.resetPermissions();
+        const reset = await permissionStore.resetPermissions();
         return res.status(200).json({
             status: 'success',
             message: 'Hak akses berhasil dikembalikan ke pengaturan default.',

@@ -1,8 +1,10 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const supabase = require('../config/db');
 
-const USERS_FILE = path.resolve(__dirname, '../config/users.json');
+const LEGACY_USERS_FILE = path.resolve(__dirname, '../config/users.json');
+const USERS_TABLE = 'app_users';
 
 const VALID_PRODI_LIST = [
     'S1 Ekonomi Pembangunan',
@@ -59,7 +61,7 @@ const normalizeUnitProdi = (unitProdi) => {
 };
 
 const sanitizeUser = (user) => ({
-    id: user.id,
+    id: Number(user.id),
     username: user.username,
     nama: user.nama,
     nip: user.nip || '',
@@ -86,100 +88,139 @@ const validateUnitProdi = (role, unitProdi) => {
     return normalized;
 };
 
-const ensureUsersFile = () => {
-    if (!fs.existsSync(USERS_FILE)) {
-        const defaultAdminUser = process.env.ADMIN_USERNAME || 'admin';
-        const defaultAdminPass = process.env.ADMIN_PASSWORD || 'admin123';
-
-        const initialUsers = [
-            {
-                id: 1,
-                username: defaultAdminUser,
-                nama: 'Administrator',
-                nip: '',
-                jabatan: 'Administrator Sistem',
-                unit_prodi: [],
-                role: 'admin',
-                is_active: true,
-                password_hash: hashPassword(defaultAdminPass),
-                created_at: new Date().toISOString()
-            },
-            {
-                id: 2,
-                username: 'operator',
-                nama: 'Operator SKL',
-                nip: '',
-                jabatan: 'Staf Akademik Prodi',
-                unit_prodi: ['S1 Manajemen'],
-                role: 'operator',
-                is_active: true,
-                password_hash: hashPassword('operator123'),
-                created_at: new Date().toISOString()
+const buildSeedUsers = () => {
+    // Jika ada file users.json lokal dari instalasi sebelumnya, migrasi otomatis ke Supabase
+    if (fs.existsSync(LEGACY_USERS_FILE)) {
+        try {
+            const raw = fs.readFileSync(LEGACY_USERS_FILE, 'utf8');
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed) && parsed.length > 0) {
+                return parsed.map(u => {
+                    const role = u.role === 'admin' ? 'admin' : 'operator';
+                    const validProdi = normalizeUnitProdi(u.unit_prodi).filter(p => VALID_PRODI_LIST.includes(p));
+                    return {
+                        username: String(u.username || '').trim(),
+                        nama: String(u.nama || u.username || 'Pengguna').trim(),
+                        nip: String(u.nip || '').trim(),
+                        jabatan: String(u.jabatan || '').trim(),
+                        unit_prodi: role === 'operator'
+                            ? (validProdi.length > 0 ? validProdi : ['S1 Manajemen'])
+                            : validProdi,
+                        role,
+                        is_active: u.is_active !== false,
+                        password_hash: u.password_hash || hashPassword('admin123'),
+                        created_at: u.created_at || new Date().toISOString()
+                    };
+                }).filter(u => u.username);
             }
-        ];
-
-        fs.mkdirSync(path.dirname(USERS_FILE), { recursive: true });
-        fs.writeFileSync(USERS_FILE, JSON.stringify(initialUsers, null, 2), 'utf8');
-        return;
-    }
-
-    // Migrasi ringan jika file lama belum memiliki field nip/jabatan/unit_prodi
-    try {
-        const raw = fs.readFileSync(USERS_FILE, 'utf8');
-        const users = JSON.parse(raw);
-        if (Array.isArray(users)) {
-            let changed = false;
-            users.forEach(u => {
-                if (u.nip === undefined) { u.nip = ''; changed = true; }
-                if (u.jabatan === undefined) { u.jabatan = ''; changed = true; }
-                const normalizedProdi = normalizeUnitProdi(u.unit_prodi).filter(p => VALID_PRODI_LIST.includes(p));
-                if (!Array.isArray(u.unit_prodi)) {
-                    u.unit_prodi = u.role === 'operator'
-                        ? (normalizedProdi.length > 0 ? normalizedProdi : ['S1 Manajemen'])
-                        : normalizedProdi;
-                    changed = true;
-                } else if (u.role === 'operator' && normalizedProdi.length === 0) {
-                    u.unit_prodi = ['S1 Manajemen'];
-                    changed = true;
-                } else if (normalizedProdi.length !== u.unit_prodi.length) {
-                    u.unit_prodi = normalizedProdi;
-                    changed = true;
-                }
-            });
-            if (changed) {
-                fs.writeFileSync(USERS_FILE, JSON.stringify(users, null, 2), 'utf8');
-            }
+        } catch (err) {
+            console.error('Gagal membaca legacy users.json untuk migrasi:', err.message);
         }
-    } catch (err) {
-        console.error('Gagal migrasi users.json:', err.message);
     }
+
+    const defaultAdminUser = String(process.env.ADMIN_USERNAME || 'admin').trim();
+    const defaultAdminPass = String(process.env.ADMIN_PASSWORD || 'admin123');
+
+    return [
+        {
+            username: defaultAdminUser,
+            nama: 'Administrator',
+            nip: '',
+            jabatan: 'Administrator Sistem',
+            unit_prodi: [],
+            role: 'admin',
+            is_active: true,
+            password_hash: hashPassword(defaultAdminPass),
+            created_at: new Date().toISOString()
+        },
+        {
+            username: 'operator',
+            nama: 'Operator SKL',
+            nip: '',
+            jabatan: 'Staf Akademik Prodi',
+            unit_prodi: ['S1 Manajemen'],
+            role: 'operator',
+            is_active: true,
+            password_hash: hashPassword('operator123'),
+            created_at: new Date().toISOString()
+        }
+    ];
 };
 
-const readUsers = () => {
-    ensureUsersFile();
-    const raw = fs.readFileSync(USERS_FILE, 'utf8');
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
+const ensureInitialUsers = async () => {
+    const { data, error } = await supabase
+        .from(USERS_TABLE)
+        .select('id')
+        .limit(1);
+
+    if (error) {
+        console.error(
+            `[userStore] Gagal mengakses tabel '${USERS_TABLE}' di Supabase:`,
+            error.message,
+            '\nPastikan Anda sudah menjalankan SQL dari file sql/schema.sql di Supabase SQL Editor.'
+        );
+        return false;
+    }
+
+    if (Array.isArray(data) && data.length > 0) {
+        return true;
+    }
+
+    const seedUsers = buildSeedUsers();
+    const { error: insertError } = await supabase
+        .from(USERS_TABLE)
+        .insert(seedUsers);
+
+    if (insertError) {
+        console.error(`[userStore] Gagal melakukan seeding awal ke '${USERS_TABLE}':`, insertError.message);
+        return false;
+    }
+
+    console.log(`[userStore] Berhasil menginisialisasi ${seedUsers.length} akun awal ke Supabase (${USERS_TABLE}).`);
+    return true;
 };
 
-const writeUsers = (users) => {
-    fs.mkdirSync(path.dirname(USERS_FILE), { recursive: true });
-    fs.writeFileSync(USERS_FILE, JSON.stringify(users, null, 2), 'utf8');
+const findByUsername = async (username) => {
+    const target = String(username || '').trim();
+    if (!target) return null;
+
+    const { data, error } = await supabase
+        .from(USERS_TABLE)
+        .select('*')
+        .ilike('username', target);
+
+    if (error) throw new Error(error.message);
+    if (!Array.isArray(data) || data.length === 0) return null;
+
+    const exact = data.find(u => u.username.toLowerCase() === target.toLowerCase());
+    return exact || null;
 };
 
-const findByUsername = (username) => {
-    const target = String(username || '').trim().toLowerCase();
-    return readUsers().find(u => u.username.toLowerCase() === target) || null;
-};
-
-const findById = (id) => {
+const findById = async (id) => {
     const numId = Number(id);
-    return readUsers().find(u => u.id === numId) || null;
+    if (!Number.isFinite(numId)) return null;
+
+    const { data, error } = await supabase
+        .from(USERS_TABLE)
+        .select('*')
+        .eq('id', numId)
+        .maybeSingle();
+
+    if (error) throw new Error(error.message);
+    return data || null;
 };
 
-const listUsers = () => readUsers().map(sanitizeUser);
+const listUsers = async () => {
+    const { data, error } = await supabase
+        .from(USERS_TABLE)
+        .select('*')
+        .order('id', { ascending: true });
 
-const createUser = ({ username, nama, nip, jabatan, unit_prodi, password, role }) => {
+    if (error) throw new Error(error.message);
+    return (Array.isArray(data) ? data : []).map(sanitizeUser);
+};
+
+const createUser = async ({ username, nama, nip, jabatan, unit_prodi, password, role }) => {
     const cleanUsername = String(username || '').trim();
     const cleanNama = String(nama || '').trim();
     const cleanNip = String(nip || '').trim();
@@ -198,14 +239,12 @@ const createUser = ({ username, nama, nip, jabatan, unit_prodi, password, role }
 
     const validatedProdi = validateUnitProdi(cleanRole, unit_prodi);
 
-    const users = readUsers();
-    if (users.some(u => u.username.toLowerCase() === cleanUsername.toLowerCase())) {
+    const existing = await findByUsername(cleanUsername);
+    if (existing) {
         throw new Error(`Username '${cleanUsername}' sudah digunakan.`);
     }
 
-    const nextId = users.reduce((max, u) => Math.max(max, Number(u.id) || 0), 0) + 1;
-    const newUser = {
-        id: nextId,
+    const newUserPayload = {
         username: cleanUsername,
         nama: cleanNama,
         nip: cleanNip,
@@ -213,25 +252,27 @@ const createUser = ({ username, nama, nip, jabatan, unit_prodi, password, role }
         unit_prodi: validatedProdi,
         role: cleanRole,
         is_active: true,
-        password_hash: hashPassword(password),
-        created_at: new Date().toISOString()
+        password_hash: hashPassword(password)
     };
 
-    users.push(newUser);
-    writeUsers(users);
-    return sanitizeUser(newUser);
+    const { data, error } = await supabase
+        .from(USERS_TABLE)
+        .insert([newUserPayload])
+        .select()
+        .single();
+
+    if (error) throw new Error(error.message);
+    return sanitizeUser(data);
 };
 
-const updateUser = (id, { nama, nip, jabatan, unit_prodi, role, is_active, password }, actorId) => {
-    const users = readUsers();
-    const idx = users.findIndex(u => u.id === Number(id));
-    if (idx === -1) return null;
+const updateUser = async (id, { nama, nip, jabatan, unit_prodi, role, is_active, password }, actorId) => {
+    const target = await findById(id);
+    if (!target) return null;
 
-    const target = users[idx];
     const nextRole = role !== undefined ? (role === 'admin' ? 'admin' : 'operator') : target.role;
     const nextActive = is_active !== undefined ? Boolean(is_active) : target.is_active !== false;
 
-    if (Number(actorId) === target.id) {
+    if (Number(actorId) === Number(target.id)) {
         if (nextRole !== 'admin') {
             throw new Error('Anda tidak dapat menurunkan role akun Anda sendiri.');
         }
@@ -240,60 +281,89 @@ const updateUser = (id, { nama, nip, jabatan, unit_prodi, role, is_active, passw
         }
     }
 
-    const otherActiveAdmins = users.filter(u => u.id !== target.id && u.role === 'admin' && u.is_active !== false);
-    if (target.role === 'admin' && (nextRole !== 'admin' || !nextActive) && otherActiveAdmins.length === 0) {
-        throw new Error('Minimal harus ada 1 akun Admin yang aktif.');
+    if (target.role === 'admin' && (nextRole !== 'admin' || !nextActive)) {
+        const { data: otherAdmins, error: adminErr } = await supabase
+            .from(USERS_TABLE)
+            .select('id')
+            .eq('role', 'admin')
+            .eq('is_active', true)
+            .neq('id', target.id);
+
+        if (adminErr) throw new Error(adminErr.message);
+        if (!otherAdmins || otherAdmins.length === 0) {
+            throw new Error('Minimal harus ada 1 akun Admin yang aktif.');
+        }
     }
 
     const nextProdiInput = unit_prodi !== undefined ? unit_prodi : target.unit_prodi;
     const validatedProdi = validateUnitProdi(nextRole, nextProdiInput);
 
+    const updatePayload = {
+        unit_prodi: validatedProdi,
+        role: nextRole,
+        is_active: nextActive
+    };
+
     if (nama !== undefined && String(nama).trim()) {
-        target.nama = String(nama).trim();
+        updatePayload.nama = String(nama).trim();
     }
     if (nip !== undefined) {
-        target.nip = String(nip || '').trim();
+        updatePayload.nip = String(nip || '').trim();
     }
     if (jabatan !== undefined) {
-        target.jabatan = String(jabatan || '').trim();
+        updatePayload.jabatan = String(jabatan || '').trim();
     }
-    target.unit_prodi = validatedProdi;
-    target.role = nextRole;
-    target.is_active = nextActive;
 
     if (password && String(password).length > 0) {
         if (String(password).length < 6) {
             throw new Error('Password baru minimal 6 karakter.');
         }
-        target.password_hash = hashPassword(password);
+        updatePayload.password_hash = hashPassword(password);
     }
 
-    users[idx] = target;
-    writeUsers(users);
-    return sanitizeUser(target);
+    const { data, error } = await supabase
+        .from(USERS_TABLE)
+        .update(updatePayload)
+        .eq('id', Number(target.id))
+        .select()
+        .single();
+
+    if (error) throw new Error(error.message);
+    return sanitizeUser(data);
 };
 
-const deleteUser = (id, actorId) => {
-    const users = readUsers();
-    const idx = users.findIndex(u => u.id === Number(id));
-    if (idx === -1) return null;
+const deleteUser = async (id, actorId) => {
+    const target = await findById(id);
+    if (!target) return null;
 
-    const target = users[idx];
-    if (Number(actorId) === target.id) {
+    if (Number(actorId) === Number(target.id)) {
         throw new Error('Anda tidak dapat menghapus akun Anda sendiri.');
     }
 
-    const otherActiveAdmins = users.filter(u => u.id !== target.id && u.role === 'admin' && u.is_active !== false);
-    if (target.role === 'admin' && otherActiveAdmins.length === 0) {
-        throw new Error('Minimal harus ada 1 akun Admin yang aktif.');
+    if (target.role === 'admin') {
+        const { data: otherAdmins, error: adminErr } = await supabase
+            .from(USERS_TABLE)
+            .select('id')
+            .eq('role', 'admin')
+            .eq('is_active', true)
+            .neq('id', target.id);
+
+        if (adminErr) throw new Error(adminErr.message);
+        if (!otherAdmins || otherAdmins.length === 0) {
+            throw new Error('Minimal harus ada 1 akun Admin yang aktif.');
+        }
     }
 
-    users.splice(idx, 1);
-    writeUsers(users);
+    const { error } = await supabase
+        .from(USERS_TABLE)
+        .delete()
+        .eq('id', Number(target.id));
+
+    if (error) throw new Error(error.message);
     return sanitizeUser(target);
 };
 
-const changeOwnPassword = (userId, currentPassword, newPassword) => {
+const changeOwnPassword = async (userId, currentPassword, newPassword) => {
     if (!currentPassword || !newPassword) {
         throw new Error('Password lama dan password baru wajib diisi.');
     }
@@ -301,25 +371,31 @@ const changeOwnPassword = (userId, currentPassword, newPassword) => {
         throw new Error('Password baru minimal 6 karakter.');
     }
 
-    const users = readUsers();
-    const idx = users.findIndex(u => u.id === Number(userId));
-    if (idx === -1) {
+    const target = await findById(userId);
+    if (!target) {
         throw new Error('Akun tidak ditemukan.');
     }
 
-    if (!verifyPassword(currentPassword, users[idx].password_hash)) {
+    if (!verifyPassword(currentPassword, target.password_hash)) {
         throw new Error('Password lama tidak sesuai.');
     }
 
-    users[idx].password_hash = hashPassword(newPassword);
-    writeUsers(users);
-    return sanitizeUser(users[idx]);
+    const { data, error } = await supabase
+        .from(USERS_TABLE)
+        .update({ password_hash: hashPassword(newPassword) })
+        .eq('id', Number(target.id))
+        .select()
+        .single();
+
+    if (error) throw new Error(error.message);
+    return sanitizeUser(data);
 };
 
 module.exports = {
     VALID_PRODI_LIST,
     normalizeUnitProdi,
-    ensureUsersFile,
+    ensureInitialUsers,
+    ensureUsersFile: ensureInitialUsers,
     verifyPassword,
     sanitizeUser,
     findByUsername,
